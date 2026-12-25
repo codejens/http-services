@@ -1,0 +1,12 @@
+{
+  "name": "ops-panel",
+  "version": "1.0.0",
+  "description": "Lightweight multi-service HTTP & PM2/Caddy/Nginx management panel",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

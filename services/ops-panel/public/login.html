@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 - 多服务运维面板</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="login-brand">
+      <div class="brand-dot"></div>
+      <h1>HTTP Ops Panel</h1>
+    </div>
+    <p class="login-sub">多服务 PM2 / Caddy / Nginx 统一管理面板</p>
+    <form id="loginForm" class="stack">
+      <label class="field">
+        <span>用户名</span>
+        <input id="username" type="text" autocomplete="username" placeholder="admin" required />
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input id="password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+      </label>
+      <div id="loginErr" class="error-box hidden"></div>
+      <button type="submit" class="btn btn-primary btn-block" id="submitBtn">登录</button>
+    </form>
+  </main>
+
+  <script>
+    const TOKEN_KEY = 'ops_panel_token'
+    if (localStorage.getItem(TOKEN_KEY)) {
+      fetch('/api/me', {
+        headers: { Authorization: 'Bearer ' + localStorage.getItem(TOKEN_KEY) },
+      }).then((r) => {
+        if (r.ok) location.replace('/')
+        else localStorage.removeItem(TOKEN_KEY)
+      }).catch(() => {})
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const errBox = document.getElementById('loginErr')
+      const btn = document.getElementById('submitBtn')
+      errBox.classList.add('hidden')
+      btn.disabled = true
+      btn.textContent = '登录中...'
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value,
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.ok) {
+          throw new Error(data.msg || '登录失败')
+        }
+        localStorage.setItem(TOKEN_KEY, data.token)
+        location.replace('/')
+      } catch (err) {
+        errBox.textContent = err.message || '登录失败'
+        errBox.classList.remove('hidden')
+      } finally {
+        btn.disabled = false
+        btn.textContent = '登录'
+      }
+    })
+  </script>
+</body>
+</html>

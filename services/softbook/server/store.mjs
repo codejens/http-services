@@ -5,10 +5,15 @@ import { PROVINCES, normalizeProvince } from './region.mjs'
 import { todayCstYmd } from './seasons.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const DATA_DIR = path.join(__dirname, 'data')
+const DATA_DIR = process.env.SERVER_DATA_DIR
+  ? path.resolve(process.env.SERVER_DATA_DIR)
+  : path.join(__dirname, 'data')
 const SYNC_DIR = path.join(DATA_DIR, 'sync')
 const SEASON_RANK_DIR = path.join(DATA_DIR, 'rank_seasons')
-export const AVATAR_DIR = path.join(__dirname, 'uploads', 'avatars')
+const UPLOAD_DIR = process.env.SERVER_UPLOAD_DIR
+  ? path.resolve(process.env.SERVER_UPLOAD_DIR)
+  : path.join(__dirname, 'uploads')
+export const AVATAR_DIR = path.join(UPLOAD_DIR, 'avatars')
 
 const RANK_FILE = path.join(DATA_DIR, 'rank.json')
 const MEMBERSHIP_FILE = path.join(DATA_DIR, 'membership.json')

@@ -1,0 +1,24 @@
+# 服务：__SERVICE_NAME__（端口 __PORT__）
+# 使用方式：
+#   1. 将本文件复制为 /etc/nginx/conf.d/__SERVICE_NAME__.conf
+#   2. 确认 DNS 已将 __DOMAIN__ 的 A 记录指向当前服务器 IP
+#   3. 执行校验与重载：
+#        sudo nginx -t && sudo systemctl reload nginx
+
+server {
+    listen 80;
+    server_name __DOMAIN__;
+
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:__PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}

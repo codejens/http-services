@@ -16,8 +16,13 @@ import { readPaperIndex } from './data-store.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..')
 export const EXAMPLE_CFG_FILE = path.join(ROOT, 'scripts/llm.example.json')
-export const LOCAL_CFG_FILE = path.join(ROOT, 'scripts/llm.local.json')
-export const EXAM_DIR = path.join(__dirname, 'data/exam')
+export const LOCAL_CFG_FILE = process.env.LLM_CONFIG_FILE
+  ? path.resolve(process.env.LLM_CONFIG_FILE)
+  : path.join(ROOT, 'scripts/llm.local.json')
+const ADMIN_DATA_DIR = process.env.ADMIN_DATA_DIR
+  ? path.resolve(process.env.ADMIN_DATA_DIR)
+  : path.join(__dirname, 'data')
+export const EXAM_DIR = path.join(ADMIN_DATA_DIR, 'exam')
 export const NAV_FILE = path.join(EXAM_DIR, 'nav.json')
 export const SUBJECTS_DIR = path.join(EXAM_DIR, 'subjects')
 export const FAILED_FILE = path.join(EXAM_DIR, 'jx-failed.json')

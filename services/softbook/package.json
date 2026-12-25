@@ -1,0 +1,21 @@
+{
+  "name": "softbook",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "admin": "node admin/server.mjs",
+    "server": "node server/index.mjs",
+    "generate:jx": "node scripts/generate-explanations.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "",
+  "dependencies": {
+    "express": "^4.21.2",
+    "ip2region": "^4.0.1",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "^2.8.3-1"
+  }
+}

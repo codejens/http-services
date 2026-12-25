@@ -1,0 +1,11 @@
+# 服务：__SERVICE_NAME__（端口 __PORT__）
+# 使用方式：
+#   1. 将本文件复制为 /etc/caddy/sites/__SERVICE_NAME__.caddy
+#   2. 确认 DNS 已将 __DOMAIN__ 的 A 记录指向当前服务器 IP
+#   3. 执行校验与重载：
+#        sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+__DOMAIN__ {
+    encode gzip
+    reverse_proxy 127.0.0.1:__PORT__
+}

@@ -11,7 +11,9 @@ import { getExamCdn } from './auth.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..')
-export const ADMIN_DATA_DIR = path.resolve(__dirname, 'data')
+export const ADMIN_DATA_DIR = process.env.ADMIN_DATA_DIR
+  ? path.resolve(process.env.ADMIN_DATA_DIR)
+  : path.resolve(__dirname, 'data')
 export const EXAM_DIR = path.join(ADMIN_DATA_DIR, 'exam')
 export const NAV_FILE = path.join(EXAM_DIR, 'nav.json')
 export const SUBJECTS_DIR = path.join(EXAM_DIR, 'subjects')

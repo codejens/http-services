@@ -1,0 +1,12 @@
+{
+  "port": 3750,
+  "host": "127.0.0.1",
+  "username": "admin",
+  "password": "change-me",
+  "sessionHours": 24,
+  "proxyType": "caddy",
+  "caddySitesDir": "/etc/caddy/sites",
+  "caddyConfigFile": "/etc/caddy/Caddyfile",
+  "nginxSitesDir": "/etc/nginx/conf.d",
+  "useSudo": false
+}

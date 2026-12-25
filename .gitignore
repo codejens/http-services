@@ -1,7 +1,23 @@
-admin/config.local.json
-server/config.local.json
-server/data/
-server/uploads/
+# 依赖
 node_modules/
-scripts/llm.local.json
-admin/data/exam/jx-failed.json
+
+# 环境变量与本地密钥 / 配置
+.env
+.env.*
+!.env.example
+services/**/config.local.json
+services/**/llm.local.json
+*.pem
+*.key
+
+# 服务运行数据与上传目录
+services/*/server/data/
+services/*/server/uploads/
+services/*/admin/data/exam/jx-failed.json
+services/ops-panel/data/
+.local-dev/
+
+# 实际生效的反代配置（仅提交 *.example 模板）
+caddy/Caddyfile
+caddy/sites/*.caddy
+nginx/sites/*.conf

@@ -6,7 +6,9 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 function loadConfig() {
-  const localFile = path.join(__dirname, 'config.local.json')
+  const localFile = process.env.ADMIN_CONFIG_FILE
+    ? path.resolve(process.env.ADMIN_CONFIG_FILE)
+    : path.join(__dirname, 'config.local.json')
   const exampleFile = path.join(__dirname, 'config.example.json')
   const example = JSON.parse(fs.readFileSync(exampleFile, 'utf8'))
   const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : {}

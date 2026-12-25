@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Ops Panel - 多服务管理</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>HTTP Ops Panel</span>
+      </div>
+      <span id="gitBadge" class="chip chip-muted">Git 加载中...</span>
+      <span id="proxyBadge" class="chip chip-info">代理: -</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-sm" id="btnRefresh">刷新</button>
+      <button class="btn btn-sm btn-primary" id="btnDeployChanged">拉取变更并重启</button>
+      <button class="btn btn-sm" id="btnAddService">+ 添加服务</button>
+      <button class="btn btn-sm" id="btnSettings">反代设置</button>
+      <button class="btn btn-sm btn-ghost" id="btnLogout">退出</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="banner" class="banner hidden"></div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">服务总数</div>
+        <div class="stat-value" id="statServices">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">运行中进程</div>
+        <div class="stat-value text-ok" id="statOnline">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已停 / 异常 / 未启动</div>
+        <div class="stat-value text-warn" id="statOther">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已占用端口</div>
+        <div class="stat-ports" id="statPorts">-</div>
+      </div>
+    </section>
+
+    <section id="servicesContainer" class="services-list">
+      <div class="empty">正在加载服务列表...</div>
+    </section>
+  </main>
+
+  <!-- 添加服务弹窗 -->
+  <div id="modalAdd" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalAdd"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>添加新 HTTP 服务</h3>
+        <button class="btn-icon" data-close="modalAdd">×</button>
+      </div>
+      <form id="formAdd" class="modal-body stack">
+        <div class="grid-2">
+          <label class="field">
+            <span>服务名称 *</span>
+            <input name="name" required placeholder="例如 blog-api" />
+          </label>
+          <label class="field">
+            <span>PM2 进程名（留空同服务名）</span>
+            <input name="appName" placeholder="例如 blog-api" />
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>监听端口 *</span>
+            <input name="port" type="number" min="1024" max="65535" required placeholder="例如 3760" />
+          </label>
+          <label class="field">
+            <span>端口环境变量名</span>
+            <input name="portEnvKey" value="PORT" placeholder="PORT" />
+          </label>
+        </div>
+        <label class="field">
+          <span>反代域名（可选）</span>
+          <input name="domain" placeholder="例如 blog-api.yourdomain.com" />
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            <span>启动脚本 *</span>
+            <input name="script" value="index.mjs" required placeholder="index.mjs / app.py / ./app" />
+          </label>
+          <label class="field">
+            <span>解释器（Node 留空，Python 填 python3，Go 填 none）</span>
+            <input name="interpreter" placeholder="留空默认 Node" />
+          </label>
+        </div>
+        <label class="field">
+          <span>工作目录（留空默认 services/&lt;服务名&gt;）</span>
+          <input name="cwd" placeholder="/srv/apps/services/blog-api" />
+        </label>
+        <label class="field">
+          <span>附加环境变量（每行一个 KEY=VALUE）</span>
+          <textarea name="envText" rows="3" placeholder="NODE_ENV=production&#10;LOG_LEVEL=info"></textarea>
+        </label>
+        <div class="row-checks">
+          <label class="check"><input type="checkbox" name="startNow" /> 立即启动 PM2 进程</label>
+          <label class="check"><input type="checkbox" name="applyProxy" /> 立即写入并重载反代配置</label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="modalAdd">取消</button>
+          <button type="submit" class="btn btn-primary">创建服务</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 编辑端口 / 域名 / 环境变量弹窗 -->
+  <div id="modalEdit" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalEdit"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="editTitle">编辑进程配置</h3>
+        <button class="btn-icon" data-close="modalEdit">×</button>
+      </div>
+      <form id="formEdit" class="modal-body stack">
+        <input type="hidden" name="service" />
+        <input type="hidden" name="app" />
+        <div class="grid-2">
+          <label class="field">
+            <span>监听端口 *</span>
+            <input name="port" type="number" min="1024" max="65535" required />
+          </label>
+          <label class="field">
+            <span>端口环境变量名</span>
+            <input name="portEnvKey" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>反代域名</span>
+          <input name="domain" placeholder="api.yourdomain.com" />
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            <span>启动脚本</span>
+            <input name="script" required />
+          </label>
+          <label class="field">
+            <span>解释器（Node 留空）</span>
+            <input name="interpreter" />
+          </label>
+        </div>
+        <label class="field">
+          <span>环境变量（每行一个 KEY=VALUE）</span>
+          <textarea name="envText" rows="5"></textarea>
+        </label>
+        <div class="hint">修改后将写入面板外置运行时配置，不会改动 Git 仓库文件，避免与 <code>git pull</code> 冲突。</div>
+        <div class="row-checks">
+          <label class="check"><input type="checkbox" name="reloadNow" checked /> 保存后立即重载 PM2</label>
+          <label class="check"><input type="checkbox" name="applyProxy" /> 同时更新并重载反代配置</label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close="modalEdit">取消</button>
+          <button type="submit" class="btn btn-primary">保存配置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 终端输出弹窗（日志 / 部署） -->
+  <div id="modalTerminal" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalTerminal"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3 id="terminalTitle">输出</h3>
+        <button class="btn-icon" data-close="modalTerminal">×</button>
+      </div>
+      <div class="modal-body stack">
+        <pre id="terminalOutput" class="terminal"></pre>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="btnRefreshLogs" style="display:none">刷新日志</button>
+          <button type="button" class="btn btn-primary" data-close="modalTerminal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 反代配置预览弹窗（Caddy / Nginx 双 Tab） -->
+  <div id="modalProxy" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalProxy"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3 id="proxyModalTitle">反代配置</h3>
+        <button class="btn-icon" data-close="modalProxy">×</button>
+      </div>
+      <div class="modal-body stack">
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="caddy">Caddy</button>
+          <button type="button" class="tab" data-tab="nginx">Nginx</button>
+        </div>
+        <pre id="proxyPreviewCode" class="terminal"></pre>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="btnCopyProxy">复制配置</button>
+          <button type="button" class="btn btn-primary" id="btnApplyProxy">下发并重载当前反代</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局反代设置弹窗 -->
+  <div id="modalSettings" class="modal hidden">
+    <div class="modal-backdrop" data-close="modalSettings"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>反代设置（Caddy / Nginx）</h3>
+        <button class="btn-icon" data-close="modalSettings">×</button>
+      </div>
+      <form id="formSettings" class="modal-body stack">
+        <label class="field">
+          <span>当前启用的反向代理</span>
+          <select name="proxyType">
+            <option value="caddy">Caddy（自动 HTTPS）</option>
+            <option value="nginx">Nginx</option>
+            <option value="none">仅预览模式（不写入磁盘）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Caddy 站点目录</span>
+          <input name="caddySitesDir" placeholder="/etc/caddy/sites" />
+        </label>
+        <label class="field">
+          <span>Caddy 主配置文件路径</span>
+          <input name="caddyConfigFile" placeholder="/etc/caddy/Caddyfile" />
+        </label>
+        <label class="field">
+          <span>Nginx 站点目录</span>
+          <input name="nginxSitesDir" placeholder="/etc/nginx/conf.d" />
+        </label>
+        <label class="check">
+          <input type="checkbox" name="useSudo" /> 校验与重载命令前加 <code>sudo -n</code>（非 root 运行面板时勾选）
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="btnReloadProxyNow">测试并重载反代</button>
+          <button type="submit" class="btn btn-primary">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

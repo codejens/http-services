@@ -1,30 +1,19 @@
-module.exports = {
-  apps: [
-    {
-      name: 'softbook-api',
-      script: 'server/index.mjs',
-      cwd: __dirname,
-      exec_mode: 'fork',
-      instances: 1,
-      autorestart: true,
-      max_memory_restart: '300M',
-      env: {
-        NODE_ENV: 'production',
-        SERVER_PORT: 3752,
-      },
-    },
-    {
-      name: 'softbook-admin',
-      script: 'admin/server.mjs',
-      cwd: __dirname,
-      exec_mode: 'fork',
-      instances: 1,
-      autorestart: true,
-      max_memory_restart: '300M',
-      env: {
-        NODE_ENV: 'production',
-        ADMIN_PORT: 3751,
-      },
-    },
-  ],
+const fs = require('fs')
+const path = require('path')
+
+const servicesDir = path.join(__dirname, 'services')
+const apps = []
+
+if (fs.existsSync(servicesDir)) {
+  for (const entry of fs.readdirSync(servicesDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory()) continue
+    const cfgPath = path.join(servicesDir, entry.name, 'ecosystem.config.cjs')
+    if (!fs.existsSync(cfgPath)) continue
+    const cfg = require(cfgPath)
+    if (Array.isArray(cfg.apps)) {
+      apps.push(...cfg.apps)
+    }
+  }
 }
+
+module.exports = { apps }

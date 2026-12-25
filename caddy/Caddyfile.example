@@ -1,0 +1,9 @@
+# 统一 Caddy 入口配置示例
+# 部署方式：
+#   1. 将本文件复制为 /etc/caddy/Caddyfile（或仓库内 caddy/Caddyfile 后软链接到 /etc/caddy/Caddyfile）
+#   2. 将 caddy/sites/*.caddy.example 复制并去掉 .example 后缀，替换域名后放入 /etc/caddy/sites/
+#   3. 执行校验与重载：
+#        sudo caddy validate --config /etc/caddy/Caddyfile
+#        sudo systemctl reload caddy
+
+import ./sites/*.caddy

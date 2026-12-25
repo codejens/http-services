@@ -85,13 +85,29 @@ cp admin/config.example.json admin/config.local.json
 
 ## 3. 使用 PM2 启动 `server` 与 `admin`
 
-项目根目录已提供 [ecosystem.config.cjs](../ecosystem.config.cjs)，一次启动两个服务：
+本服务目录已提供 [ecosystem.config.cjs](../ecosystem.config.cjs)，一次启动两个服务：
 
 ```bash
+cd services/softbook
 pm2 start ecosystem.config.cjs
 pm2 save
 pm2 startup   # 按终端提示复制执行一条命令，开启开机自启
 ```
+
+> 也可以在仓库根目录使用 `./scripts/deploy.sh softbook` 自动拉取、按需装依赖并重载；根目录的 [ecosystem.config.cjs](../../../ecosystem.config.cjs) 会自动汇总所有 `services/*/ecosystem.config.cjs`。
+
+### 可选：将配置与运行数据外置到仓库外目录
+
+在 `services/softbook/ecosystem.config.cjs` 的 `env` 中设置以下环境变量，即可把密钥与数据与 Git 仓库彻底隔离（未设置时自动回退到本服务目录内）：
+
+| 环境变量 | 默认路径 |
+| --- | --- |
+| `SERVER_CONFIG_FILE` | `server/config.local.json` |
+| `SERVER_DATA_DIR` | `server/data` |
+| `SERVER_UPLOAD_DIR` | `server/uploads` |
+| `ADMIN_CONFIG_FILE` | `admin/config.local.json` |
+| `LLM_CONFIG_FILE` | `scripts/llm.local.json` |
+| `ADMIN_DATA_DIR` | `admin/data` |
 
 常用管理命令：
 
@@ -120,7 +136,7 @@ curl http://127.0.0.1:3752/api/health
 - `admin.yourdomain.com` → 服务器 IP
 
 ### 4.2 配置 `/etc/caddy/Caddyfile`
-参考项目根目录的 [Caddyfile.example](../Caddyfile.example)，修改 `/etc/caddy/Caddyfile`：
+参考仓库根目录的 [caddy/Caddyfile.example](../../../caddy/Caddyfile.example) 与 [caddy/sites/softbook.caddy.example](../../../caddy/sites/softbook.caddy.example)，配置 `/etc/caddy/sites/softbook.caddy`：
 
 ```caddyfile
 api.yourdomain.com {
