@@ -1,0 +1,273 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  openid             String    @unique
+  platform           String    @default("local") // weixin | toutiao | local
+  nickname           String
+  role               String    @default("student") // student | parent | teacher
+  grade              Int       @default(3)
+  textbookEdition    String    @default("人教版")
+  membershipTier     String    @default("free") // free | pro
+  membershipExpireAt DateTime?
+  parentPin          String    @default("1234")
+  createdAt          DateTime  @default(now())
+
+  sessions         PracticeSession[]
+  answers          AnswerRecord[]
+  mistakes         MistakeItem[]
+  dictations       AudioDictation[]
+  audioLogs        AudioPracticeLog[]
+  createdQuestions Question[]        @relation("QuestionCreator")
+  teachingClasses  Classroom[]       @relation("ClassTeacher")
+  classMemberships ClassMember[]
+  assignments      Assignment[]      @relation("AssignmentTeacher")
+}
+
+model TextbookNode {
+  id         String  @id @default(cuid())
+  subject    String // math | chinese | english
+  edition    String  @default("人教版")
+  grade      Int
+  semester   Int     @default(1) // 1 上册 | 2 下册
+  unitIndex  Int
+  title      String
+  parentId   String?
+  sortOrder  Int     @default(0)
+
+  parent      TextbookNode?     @relation("TextbookTree", fields: [parentId], references: [id])
+  children    TextbookNode[]    @relation("TextbookTree")
+  questions   Question[]
+  sessions    PracticeSession[]
+  assignments Assignment[]
+
+  @@index([subject, edition, grade, semester])
+}
+
+model KnowledgeTag {
+  id          String @id @default(cuid())
+  subject     String
+  code        String @unique
+  name        String
+  category    String // 口算计算 | 应用题 | 字词基础
+  description String @default("")
+
+  questions Question[]
+  answers   AnswerRecord[]
+  mistakes  MistakeItem[]
+}
+
+model Question {
+  id                  String   @id @default(cuid())
+  subject             String
+  textbookNodeId      String?
+  knowledgeTagId      String
+  questionType        String // choice | fill | calc | dictation
+  difficulty          Int      @default(1) // 1-3
+  expectedDurationSec Int      @default(25)
+  stemJson            String
+  optionsJson         String?
+  answerJson          String
+  analysis            String
+  templateCode        String?
+  visibility          String   @default("public") // public | class | private
+  creatorId           String?
+  classId             String?
+  createdAt           DateTime @default(now())
+
+  textbookNode TextbookNode?  @relation(fields: [textbookNodeId], references: [id])
+  knowledgeTag KnowledgeTag   @relation(fields: [knowledgeTagId], references: [id])
+  creator      User?          @relation("QuestionCreator", fields: [creatorId], references: [id])
+  answers      AnswerRecord[]
+  mistakes     MistakeItem[]
+
+  @@index([subject, textbookNodeId])
+  @@index([knowledgeTagId, visibility])
+}
+
+model PracticeSession {
+  id               String    @id @default(cuid())
+  userId           String
+  mode             String // sync | free | exam | review | variant | assignment | paper
+  subject          String
+  textbookNodeId   String?
+  assignmentId     String?
+  paperId          String?
+  title            String
+  totalCount       Int       @default(0)
+  correctCount     Int       @default(0)
+  totalDurationSec Int       @default(0)
+  score            Int       @default(0)
+  status           String    @default("ongoing") // ongoing | submitted
+  questionIdsJson  String?
+  startedAt        DateTime  @default(now())
+  submittedAt      DateTime?
+
+  user         User           @relation(fields: [userId], references: [id])
+  textbookNode TextbookNode?  @relation(fields: [textbookNodeId], references: [id])
+  assignment   Assignment?    @relation(fields: [assignmentId], references: [id])
+  paper        ExamPaper?     @relation(fields: [paperId], references: [id])
+  answers      AnswerRecord[]
+
+  @@index([userId, status])
+}
+
+model ExamPaper {
+  id           String   @id @default(cuid())
+  title        String
+  subject      String // math | chinese | english
+  edition      String   @default("人教版")
+  grade        Int      @default(3)
+  semester     Int      @default(1)
+  totalScore   Int      @default(100)
+  durationSec  Int      @default(3600)
+  sectionsJson String   @default("[]")
+  sourcePdf    String?
+  hasAnswerPdf Boolean  @default(false)
+  visibility   String   @default("public") // public | class | private
+  creatorId    String?
+  createdAt    DateTime @default(now())
+
+  sessions PracticeSession[]
+
+  @@index([subject, grade, semester])
+}
+
+model AnswerRecord {
+  id                   String   @id @default(cuid())
+  sessionId            String
+  userId               String
+  questionId           String
+  knowledgeTagId       String
+  questionType         String
+  userAnswerJson       String
+  isCorrect            Boolean
+  rawDurationSec       Int
+  effectiveDurationSec Int
+  isDurationAnomaly    Boolean  @default(false)
+  createdAt            DateTime @default(now())
+
+  session      PracticeSession @relation(fields: [sessionId], references: [id])
+  user         User            @relation(fields: [userId], references: [id])
+  question     Question        @relation(fields: [questionId], references: [id])
+  knowledgeTag KnowledgeTag    @relation(fields: [knowledgeTagId], references: [id])
+
+  @@index([userId, knowledgeTagId])
+  @@index([sessionId])
+}
+
+model MistakeItem {
+  id                 String    @id @default(cuid())
+  userId             String
+  questionId         String
+  knowledgeTagId     String
+  subject            String
+  questionType       String
+  errorCount         Int       @default(1)
+  consecutiveCorrect Int       @default(0)
+  status             String    @default("new") // new | reviewing | consolidating | mastered
+  errorReason        String? // careless | concept | slow | null
+  reviewStage        Int       @default(0) // 0->1d, 1->3d, 2->7d, 3->14d
+  nextReviewAt       DateTime
+  lastWrongAt        DateTime  @default(now())
+  lastReviewedAt     DateTime?
+
+  user         User         @relation(fields: [userId], references: [id])
+  question     Question     @relation(fields: [questionId], references: [id])
+  knowledgeTag KnowledgeTag @relation(fields: [knowledgeTagId], references: [id])
+
+  @@unique([userId, questionId])
+  @@index([userId, status, nextReviewAt])
+  @@index([userId, knowledgeTagId])
+}
+
+model AudioDictation {
+  id               String   @id @default(cuid())
+  userId           String
+  classId          String?
+  visibility       String   @default("private") // public | class | private
+  title            String
+  subject          String   @default("chinese")
+  fileUrl          String?
+  originalFilename String?
+  fileSizeBytes    Int      @default(0)
+  durationSec      Int      @default(60)
+  repeatCount      Int      @default(2)
+  pauseSec         Int      @default(5)
+  shuffleMode      Boolean  @default(false)
+  segmentsJson     String   @default("[]")
+  createdAt        DateTime @default(now())
+
+  user        User               @relation(fields: [userId], references: [id])
+  logs        AudioPracticeLog[]
+  assignments Assignment[]
+
+  @@index([userId])
+  @@index([classId])
+}
+
+model AudioPracticeLog {
+  id             String   @id @default(cuid())
+  userId         String
+  dictationId    String
+  totalWords     Int
+  wrongWordsJson String   @default("[]")
+  durationSec    Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  user      User           @relation(fields: [userId], references: [id])
+  dictation AudioDictation @relation(fields: [dictationId], references: [id])
+}
+
+model Classroom {
+  id        String   @id @default(cuid())
+  name      String
+  grade     Int      @default(3)
+  joinCode  String   @unique
+  teacherId String
+  createdAt DateTime @default(now())
+
+  teacher     User          @relation("ClassTeacher", fields: [teacherId], references: [id])
+  members     ClassMember[]
+  assignments Assignment[]
+}
+
+model ClassMember {
+  id          String   @id @default(cuid())
+  classId     String
+  userId      String
+  studentName String
+  role        String   @default("student") // student | teacher
+  joinedAt    DateTime @default(now())
+
+  classroom Classroom @relation(fields: [classId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@unique([classId, userId])
+}
+
+model Assignment {
+  id              String    @id @default(cuid())
+  classId         String
+  teacherId       String
+  title           String
+  description     String    @default("")
+  textbookNodeId  String?
+  dictationId     String?
+  questionIdsJson String    @default("[]")
+  dueAt           DateTime?
+  createdAt       DateTime  @default(now())
+
+  classroom    Classroom         @relation(fields: [classId], references: [id])
+  teacher      User              @relation("AssignmentTeacher", fields: [teacherId], references: [id])
+  textbookNode TextbookNode?     @relation(fields: [textbookNodeId], references: [id])
+  dictation    AudioDictation?   @relation(fields: [dictationId], references: [id])
+  sessions     PracticeSession[]
+}

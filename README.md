@@ -9,6 +9,8 @@
 | `services/ops-panel` | `ops-panel` | `3750` | `ops.yourdomain.com` | 多服务 Web 管理面板（PM2 / Caddy / Nginx） |
 | `services/softbook` | `softbook-api` | `3752` | `api.yourdomain.com` | SoftBook 小程序后端 API |
 | `services/softbook` | `softbook-admin` | `3751` | `admin.yourdomain.com` | SoftBook 题库管理后台 |
+| `services/linxi` | `linxi-api` | `3753` | `linxi-api.yourdomain.com` | Linxi 小程序后端 API |
+| `services/linxi` | `linxi-admin` | `3754` | `linxi-admin.yourdomain.com` | Linxi 后台管理与试卷导入 |
 
 > 后续新增或下线服务时，请同步更新上表，避免端口冲突。
 
@@ -30,7 +32,9 @@
 ├── scripts/
 │   ├── deploy.sh                       # 按服务拉取、按需装依赖并重载 PM2
 │   ├── local-dev.mjs                   # 本地测试服务启动 / 自动重启 / 停止脚本
-│   └── new-service.mjs                 # 新服务骨架生成与端口冲突检测工具
+│   ├── new-service.mjs                 # 新服务骨架生成与端口冲突检测工具
+│   └── sync-service.mjs                # 从各业务项目编译并同步产物到本仓库
+├── sync-sources.json                   # 服务名与本地源码项目映射注册表
 ├── templates/
 │   └── service-template/               # 新服务 PM2 / Caddy / Nginx / .env 模板
 ├── ecosystem.config.cjs                # 自动扫描并汇总 services/*/ecosystem.config.cjs
@@ -97,6 +101,19 @@ sudo systemctl reload caddy
 | `softbook-api` | `http://127.0.0.1:3752/api/health` | 默认已注入 `DEV_MODE=true` |
 
 ## 日常更新部署
+
+### 本地编译同步并推送
+
+各业务项目仍在各自独立目录开发，完成后在本仓库执行统一同步脚本（映射关系见 `sync-sources.json`）：
+
+```bash
+node scripts/sync-service.mjs --list               # 查看已注册的服务同步源
+node scripts/sync-service.mjs softbook --dry-run   # 预览同步内容
+node scripts/sync-service.mjs softbook             # 执行同步并查看 git diff
+node scripts/sync-service.mjs softbook --push      # 同步、提交并推送到远端
+```
+
+### 云服务器拉取并重启
 
 ```bash
 cd /srv/apps

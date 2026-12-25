@@ -7,6 +7,7 @@ node_modules/
 !.env.example
 services/**/config.local.json
 services/**/llm.local.json
+sync-sources.local.json
 *.pem
 *.key
 
@@ -15,6 +16,11 @@ services/*/server/data/
 services/*/server/uploads/
 services/*/admin/data/exam/jx-failed.json
 services/ops-panel/data/
+services/*/uploads/
+services/*/data/
+services/*/.svc/
+services/*/prisma/*.db
+services/*/prisma/*.db-journal
 .local-dev/
 
 # 实际生效的反代配置（仅提交 *.example 模板）

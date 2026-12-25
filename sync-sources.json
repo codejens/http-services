@@ -1,0 +1,63 @@
+{
+  "services": {
+    "softbook": {
+      "description": "SoftBook 小程序后端 API 与题库管理后台",
+      "sourceDir": "../SoftBook",
+      "buildCommand": "",
+      "include": [
+        "server",
+        "admin",
+        "scripts/generate-explanations.mjs",
+        "scripts/llm.example.json",
+        "package.json",
+        "package-lock.json"
+      ],
+      "exclude": [],
+      "cleanTargets": false
+    },
+    "linxi": {
+      "description": "Linxi 小程序后端 API 与后台管理/试卷导入",
+      "sourceDir": "../linxi",
+      "buildCommand": "npm.cmd --prefix server run build",
+      "include": [
+        { "from": "server/dist", "to": "dist" },
+        { "from": "server/prisma/schema.prisma", "to": "prisma/schema.prisma" },
+        { "from": "server/package.json", "to": "package.json" },
+        { "from": "server/package-lock.json", "to": "package-lock.json" },
+        { "from": "server/.env.example", "to": ".env.example" },
+        { "from": "scripts/svc-ui.mjs", "to": "admin/svc-ui.mjs" },
+        { "from": "scripts/svc-importer-ui.mjs", "to": "admin/svc-importer-ui.mjs" },
+        { "from": "scripts/svc.mjs", "to": "admin/svc.mjs" }
+      ],
+      "exclude": [],
+      "cleanTargets": false
+    }
+  },
+  "_examples": {
+    "linxi": {
+      "description": "示例：TypeScript/Node.js 服务（含构建校验）",
+      "sourceDir": "../linxi/server",
+      "buildCommand": "npm run build",
+      "include": [
+        "src",
+        "prisma",
+        "package.json",
+        "package-lock.json",
+        ".env.example"
+      ],
+      "exclude": [],
+      "cleanTargets": false
+    },
+    "go-demo": {
+      "description": "示例：编译为 Linux 二进制的服务",
+      "sourceDir": "../go-demo",
+      "buildCommand": "cmd /c \"set GOOS=linux&& set GOARCH=amd64&& go build -o dist/app .\"",
+      "include": [
+        { "from": "dist/app", "to": "app" },
+        ".env.example"
+      ],
+      "exclude": [],
+      "cleanTargets": false
+    }
+  }
+}
