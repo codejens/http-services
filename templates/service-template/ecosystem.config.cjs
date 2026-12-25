@@ -14,6 +14,9 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         PORT: __PORT__,
+        // 可选：在 ops-panel 面板中自动显示的域名与服务说明
+        // OPS_DOMAIN: '__SERVICE_NAME__.yourdomain.com',
+        // OPS_DESC: '服务用途说明',
         // 推荐：将密钥与运行数据外置到仓库外目录，避免 git pull/reset 误删
         // CONFIG_FILE: '/srv/configs/__SERVICE_NAME__/config.local.json',
         // DATA_DIR: '/srv/data/__SERVICE_NAME__/data',

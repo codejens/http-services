@@ -169,10 +169,12 @@ function renderOverview(data) {
       const stopBtn = app.protected
         ? ''
         : `<button class="btn btn-xs btn-danger" data-action="stop" data-app="${esc(app.name)}">停止</button>`
+      const descHtml = app.description ? `<div class="muted">${esc(app.description)}</div>` : ''
       return `
         <tr>
           <td>
             <strong>${esc(app.name)}</strong>${protectedTag}
+            ${descHtml}
             <div class="muted">${esc(app.interpreter ? `${app.interpreter} ` : '')}${esc(app.script)}</div>
           </td>
           <td>${statusBadge(rt.status)}</td>

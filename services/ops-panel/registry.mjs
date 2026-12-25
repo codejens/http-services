@@ -118,24 +118,48 @@ function loadEcoModule(ecoPath) {
   return require(resolved)
 }
 
-function parseCaddyDomainsFallback() {
-  // Read domain hints from caddy/sites/*.caddy.example if user hasn't overridden domain yet
+function parseProxyDomainsFallback() {
+  // Read domain hints from caddy/sites/*.caddy(.example) and nginx/sites/*.conf(.example)
   const hints = new Map() // port -> domain
-  const dir = path.join(REPO_ROOT, 'caddy', 'sites')
-  if (!fs.existsSync(dir)) return hints
-  for (const file of fs.readdirSync(dir)) {
-    if (!file.endsWith('.caddy.example') && !file.endsWith('.caddy')) continue
-    const text = fs.readFileSync(path.join(dir, file), 'utf8')
-    const blockRe = /^([a-zA-Z0-9.-]+)\s*\{([^}]*)\}/gm
-    for (const m of text.matchAll(blockRe)) {
-      const domain = m[1]
-      const body = m[2]
-      const proxyMatch = body.match(/reverse_proxy\s+(?:127\.0\.0\.1|localhost):(\d+)/)
-      if (proxyMatch) {
-        hints.set(Number(proxyMatch[1]), domain)
+
+  const caddyDir = path.join(REPO_ROOT, 'caddy', 'sites')
+  if (fs.existsSync(caddyDir)) {
+    for (const file of fs.readdirSync(caddyDir)) {
+      if (!file.endsWith('.caddy.example') && !file.endsWith('.caddy')) continue
+      const text = fs.readFileSync(path.join(caddyDir, file), 'utf8')
+      const blockRe = /^([a-zA-Z0-9.-]+)\s*\{([^}]*)\}/gm
+      for (const m of text.matchAll(blockRe)) {
+        const domain = m[1]
+        const body = m[2]
+        const proxyMatch = body.match(/reverse_proxy\s+(?:127\.0\.0\.1|localhost):(\d+)/)
+        if (proxyMatch) {
+          hints.set(Number(proxyMatch[1]), domain)
+        }
       }
     }
   }
+
+  const nginxDir = path.join(REPO_ROOT, 'nginx', 'sites')
+  if (fs.existsSync(nginxDir)) {
+    for (const file of fs.readdirSync(nginxDir)) {
+      if (!file.endsWith('.conf.example') && !file.endsWith('.conf')) continue
+      const text = fs.readFileSync(path.join(nginxDir, file), 'utf8')
+      // Split by top-level "server {" blocks to handle nested "location {" safely
+      const chunks = text.split(/(?=^\s*server\s*\{)/m)
+      for (const chunk of chunks) {
+        if (!/^\s*server\s*\{/.test(chunk)) continue
+        const serverNameMatch = chunk.match(/^\s*server_name\s+([^;\s]+)/m)
+        const proxyMatch = chunk.match(/proxy_pass\s+https?:\/\/(?:127\.0\.0\.1|localhost):(\d+)/)
+        if (serverNameMatch && proxyMatch) {
+          const port = Number(proxyMatch[1])
+          if (!hints.has(port)) {
+            hints.set(port, serverNameMatch[1])
+          }
+        }
+      }
+    }
+  }
+
   return hints
 }
 
@@ -172,7 +196,7 @@ export function writeRuntimeEcosystem(service) {
 
 export function listServices() {
   const reg = loadRegistry()
-  const domainHints = parseCaddyDomainsFallback()
+  const domainHints = parseProxyDomainsFallback()
   const services = []
   const seenNames = new Set()
 
@@ -226,11 +250,14 @@ export function listServices() {
         const domain =
           ov?.domain !== undefined
             ? String(ov.domain).trim()
-            : domainHints.get(basePort) || ''
+            : String(baseEnv.OPS_DOMAIN || baseEnv.DOMAIN || '').trim() || domainHints.get(basePort) || ''
+
+        const description = String(raw.description || baseEnv.OPS_DESC || '').trim()
 
         return {
           name: raw.name,
           service: name,
+          description,
           script: ov?.script || raw.script,
           interpreter: ov?.interpreter !== undefined ? ov.interpreter : raw.interpreter || '',
           cwd: raw.cwd || svcDir,
