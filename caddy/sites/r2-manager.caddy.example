@@ -1,0 +1,10 @@
+# 服务：r2-manager（Cloudflare R2 资源管理站点，端口 3755）
+# 使用方式：复制为 /etc/caddy/sites/r2-manager.caddy 并重载 Caddy：
+#   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+r2.ccgame.de5.net {
+    encode gzip
+    reverse_proxy 127.0.0.1:3755 {
+        flush_interval -1
+    }
+}

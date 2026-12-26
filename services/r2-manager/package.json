@@ -1,0 +1,13 @@
+{
+  "name": "r2-manager",
+  "version": "1.0.0",
+  "description": "Cloudflare R2 resource manager web site",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "express": "^4.21.2"
+  }
+}

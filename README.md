@@ -11,6 +11,7 @@
 | `services/softbook` | `softbook-admin` | `3751` | `admin.yourdomain.com` | SoftBook 题库管理后台 |
 | `services/linxi` | `linxi-api` | `3753` | `linxi-api.ccgame.de5.net` | Linxi 小程序后端 API |
 | `services/linxi` | `linxi-admin` | `3754` | `linxi-admin.ccgame.de5.net` | Linxi 后台管理与试卷导入 |
+| `services/r2-manager` | `r2-manager` | `3755` | `r2.ccgame.de5.net` | Cloudflare R2 资源管理站点（浏览 / 上传 / 删除） |
 
 > 后续新增或下线服务时，请同步更新上表，避免端口冲突。
 
@@ -99,6 +100,7 @@ sudo systemctl reload caddy
 | `ops-panel` | `http://127.0.0.1:3750` | 默认账号密码 `admin` / `change-me` |
 | `softbook-admin` | `http://127.0.0.1:3751` | 题库管理后台 |
 | `softbook-api` | `http://127.0.0.1:3752/api/health` | 默认已注入 `DEV_MODE=true` |
+| `r2-manager` | `http://127.0.0.1:3755` | 默认账号密码 `admin` / `change-me` |
 
 ## 日常更新部署
 

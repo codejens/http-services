@@ -43,6 +43,16 @@ const SERVICES = [
     openUrl: 'http://127.0.0.1:3752/api/health',
     env: { SERVER_PORT: '3752', DEV_MODE: 'true' },
   },
+  {
+    name: 'r2-manager',
+    label: 'R2 资源管理站点',
+    cwd: path.join(REPO_ROOT, 'services', 'r2-manager'),
+    script: 'server.mjs',
+    port: 3755,
+    healthUrl: 'http://127.0.0.1:3755/api/health',
+    openUrl: 'http://127.0.0.1:3755',
+    env: { R2_PORT: '3755', R2_HOST: '127.0.0.1' },
+  },
 ]
 
 function ensureDirs() {

@@ -1,0 +1,15 @@
+{
+  "port": 3755,
+  "host": "127.0.0.1",
+  "username": "admin",
+  "password": "change-me",
+  "sessionHours": 24,
+  "maxFileSizeMB": 100,
+  "r2": {
+    "endpoint": "https://<account-id>.r2.cloudflarestorage.com",
+    "accessKeyId": "",
+    "secretAccessKey": "",
+    "bucket": "",
+    "publicBaseUrl": ""
+  }
+}

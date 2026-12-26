@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>R2 资源管理</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- 登录界面 -->
+  <div id="login-view" class="login-wrapper">
+    <form id="login-form" class="login-card">
+      <h1>R2 资源管理</h1>
+      <p class="subtitle">Cloudflare R2 对象存储上传与管理站点</p>
+      <div class="field">
+        <label for="login-user">用户名</label>
+        <input id="login-user" type="text" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="login-pass">密码</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required />
+      </div>
+      <div id="login-error" class="error-text hidden"></div>
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand">R2 资源管理</span>
+        <span id="bucket-badge" class="badge">未配置</span>
+      </div>
+      <div class="topbar-right">
+        <span id="user-label" class="muted"></span>
+        <button id="btn-logout" class="btn btn-ghost">退出</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="unconfigured-banner" class="banner banner-warn hidden">
+        尚未检测到有效的 R2 配置，请先在服务器 <code>config.local.json</code>（或环境变量）中填写
+        <code>endpoint</code>、<code>accessKeyId</code>、<code>secretAccessKey</code> 和 <code>bucket</code> 后重启服务。
+      </div>
+
+      <!-- 导航与操作栏 -->
+      <section class="panel toolbar-panel">
+        <div class="breadcrumb-row">
+          <nav id="breadcrumbs" class="breadcrumbs"></nav>
+          <form id="prefix-form" class="prefix-form">
+            <input id="prefix-input" type="text" placeholder="跳转到前缀，如 sgslg/remote/" />
+            <button type="submit" class="btn btn-sm">跳转</button>
+          </form>
+        </div>
+
+        <div class="actions-row">
+          <div class="actions-left">
+            <button id="btn-upload-files" class="btn btn-primary">上传文件</button>
+            <button id="btn-upload-folder" class="btn btn-secondary">上传文件夹</button>
+            <button id="btn-refresh" class="btn btn-ghost">刷新</button>
+            <button id="btn-batch-delete" class="btn btn-danger hidden">删除选中 (<span id="selected-count">0</span>)</button>
+            <button id="btn-delete-prefix" class="btn btn-danger-outline hidden">清空当前目录</button>
+          </div>
+          <div class="actions-right">
+            <label class="checkbox-inline" title="若远端已存在同名且字节大小完全一致的文件则跳过">
+              <input id="chk-skip-existing" type="checkbox" checked />
+              跳过同名同大小（增量上传）
+            </label>
+            <input id="filter-input" type="search" class="filter-input" placeholder="筛选当前页..." />
+          </div>
+        </div>
+
+        <input id="input-files" type="file" multiple class="hidden" />
+        <input id="input-folder" type="file" webkitdirectory directory multiple class="hidden" />
+      </section>
+
+      <!-- 拖拽上传区 -->
+      <section id="drop-zone" class="drop-zone">
+        <div>将<strong>文件或整个文件夹</strong>拖拽到此处，自动上传到当前目录 <code id="drop-target-prefix">/</code>（保留目录层级，5 路并发）</div>
+      </section>
+
+      <!-- 上传队列面板 -->
+      <section id="upload-panel" class="panel upload-panel hidden">
+        <div class="upload-header">
+          <div id="upload-summary" class="upload-summary"></div>
+          <div class="upload-actions">
+            <button id="btn-retry-failed" class="btn btn-sm btn-secondary hidden">重试失败项</button>
+            <button id="btn-clear-upload" class="btn btn-sm btn-ghost">收起</button>
+          </div>
+        </div>
+        <div class="progress-bar">
+          <div id="upload-progress-fill" class="progress-fill"></div>
+        </div>
+        <div id="upload-list" class="upload-list"></div>
+      </section>
+
+      <!-- 对象列表 -->
+      <section class="panel list-panel">
+        <div class="table-wrap">
+          <table class="obj-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input id="chk-all" type="checkbox" /></th>
+                <th>名称</th>
+                <th class="col-size">大小</th>
+                <th class="col-time">修改时间</th>
+                <th class="col-ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="obj-tbody"></tbody>
+          </table>
+        </div>
+        <div id="empty-state" class="empty-state hidden">当前目录为空</div>
+        <div id="load-more-wrap" class="load-more-wrap hidden">
+          <button id="btn-load-more" class="btn btn-secondary">加载更多</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 预览弹窗 -->
+  <div id="preview-modal" class="modal hidden">
+    <div class="modal-backdrop" id="preview-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div id="preview-title" class="modal-title"></div>
+        <div class="modal-header-actions">
+          <button id="preview-download" class="btn btn-sm btn-secondary">下载</button>
+          <button id="preview-close" class="btn btn-sm btn-ghost">关闭</button>
+        </div>
+      </div>
+      <div id="preview-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
