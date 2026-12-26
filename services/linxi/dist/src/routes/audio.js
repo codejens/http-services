@@ -76,8 +76,7 @@ exports.audioRouter.post('/upload', auth_1.requireAuth, upload.single('file'), a
         const segments = wordsText.trim()
             ? (0, audioService_1.buildAutoSegments)(wordsText.split(/\r?\n|,|，/), durationSec)
             : [];
-        const baseUrl = process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3001}`;
-        const fileUrl = req.file ? `${baseUrl}/uploads/${req.file.filename}` : null;
+        const fileUrl = req.file ? `/uploads/${req.file.filename}` : null;
         const created = await prisma_1.prisma.audioDictation.create({
             data: {
                 userId: req.authUser.id,
