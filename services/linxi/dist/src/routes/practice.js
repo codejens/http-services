@@ -13,6 +13,7 @@ const prisma_1 = require("../lib/prisma");
 const json_1 = require("../lib/json");
 const auth_1 = require("../middleware/auth");
 const statsService_1 = require("../services/statsService");
+const variantGenerator_1 = require("../services/variantGenerator");
 exports.practiceRouter = (0, express_1.Router)();
 const baseUploadDir = node_path_1.default.resolve(process.env.UPLOAD_DIR || node_path_1.default.resolve(process.cwd(), 'uploads'));
 const answersUploadDir = node_path_1.default.join(baseUploadDir, 'answers');
@@ -141,18 +142,33 @@ exports.practiceRouter.post('/start', auth_1.requireAuth, async (req, res, next)
             title = node.title;
         }
         else if (parsed.mode === 'exam') {
-            const pool = await prisma_1.prisma.question.findMany({
-                where: {
-                    subject: parsed.subject,
-                    visibility: 'public',
-                    ...(parsed.textbookNodeId ? { textbookNodeId: parsed.textbookNodeId } : {}),
-                },
-                include: { knowledgeTag: true },
-                take: 200,
-            });
-            questions = pickRandom(pool, parsed.limit);
-            title = `${SUBJECT_LABELS[parsed.subject] || '综合'}模拟小测验`;
-            durationLimitSec = Math.max(questions.length * 45, 300);
+            if (parsed.textbookNodeId) {
+                const node = await prisma_1.prisma.textbookNode.findUnique({ where: { id: parsed.textbookNodeId } });
+                if (!node) {
+                    res.status(404).json({ code: 'NOT_FOUND', message: '教材单元不存在' });
+                    return;
+                }
+                questions = await (0, variantGenerator_1.generateUnitExamQuestions)({
+                    userId,
+                    textbookNodeId: node.id,
+                    limit: parsed.limit,
+                });
+                title = `${node.title} · 单元测验`;
+                durationLimitSec = Math.max(questions.length * 45, 300);
+            }
+            else {
+                const pool = await prisma_1.prisma.question.findMany({
+                    where: {
+                        subject: parsed.subject,
+                        visibility: 'public',
+                    },
+                    include: { knowledgeTag: true },
+                    take: 200,
+                });
+                questions = pickRandom(pool, parsed.limit);
+                title = `${SUBJECT_LABELS[parsed.subject] || '综合'}模拟小测验`;
+                durationLimitSec = Math.max(questions.length * 45, 300);
+            }
         }
         else if (parsed.mode === 'review') {
             const mistakes = await prisma_1.prisma.mistakeItem.findMany({
