@@ -3,14 +3,14 @@
 #   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
 # 1. Linxi 小程序后端 API（对应 services/linxi/dist/src/index.js，端口 3753）
-linxi-api.yourdomain.com {
+linxi-api.ccgame.de5.net {
     encode gzip
     reverse_proxy 127.0.0.1:3753
 }
 
 # 2. Linxi 后台管理与试卷导入（对应 services/linxi/admin/svc-ui.mjs，端口 3754）
 # 若仅临时维护使用，平时可用 `pm2 stop linxi-admin` 关闭进程
-linxi-admin.yourdomain.com {
+linxi-admin.ccgame.de5.net {
     encode gzip
     reverse_proxy 127.0.0.1:3754
 }

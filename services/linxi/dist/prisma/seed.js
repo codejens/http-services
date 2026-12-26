@@ -1,8 +1,13 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
+const dotenv_1 = __importDefault(require("dotenv"));
+dotenv_1.default.config(process.env.ENV_FILE ? { path: process.env.ENV_FILE } : undefined);
 const client_1 = require("@prisma/client");
-const grade3Pep_1 = require("./data/grade3Pep");
-const paperGrade3MathFinal2_1 = require("./data/paperGrade3MathFinal2");
+const grade3Pep_1 = require("./seeds/grade3Pep");
+const paperGrade3MathFinal2_1 = require("./seeds/paperGrade3MathFinal2");
 const prisma = new client_1.PrismaClient();
 async function main() {
     console.log('Seeding Linxi database...');

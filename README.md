@@ -9,8 +9,8 @@
 | `services/ops-panel` | `ops-panel` | `3750` | `ops.yourdomain.com` | 多服务 Web 管理面板（PM2 / Caddy / Nginx） |
 | `services/softbook` | `softbook-api` | `3752` | `api.yourdomain.com` | SoftBook 小程序后端 API |
 | `services/softbook` | `softbook-admin` | `3751` | `admin.yourdomain.com` | SoftBook 题库管理后台 |
-| `services/linxi` | `linxi-api` | `3753` | `linxi-api.yourdomain.com` | Linxi 小程序后端 API |
-| `services/linxi` | `linxi-admin` | `3754` | `linxi-admin.yourdomain.com` | Linxi 后台管理与试卷导入 |
+| `services/linxi` | `linxi-api` | `3753` | `linxi-api.ccgame.de5.net` | Linxi 小程序后端 API |
+| `services/linxi` | `linxi-admin` | `3754` | `linxi-admin.ccgame.de5.net` | Linxi 后台管理与试卷导入 |
 
 > 后续新增或下线服务时，请同步更新上表，避免端口冲突。
 

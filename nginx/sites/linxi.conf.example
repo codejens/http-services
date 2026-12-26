@@ -3,7 +3,7 @@
 
 server {
     listen 80;
-    server_name linxi-api.yourdomain.com;
+    server_name linxi-api.ccgame.de5.net;
 
     client_max_body_size 35m;
 
@@ -19,7 +19,7 @@ server {
 
 server {
     listen 80;
-    server_name linxi-admin.yourdomain.com;
+    server_name linxi-admin.ccgame.de5.net;
 
     client_max_body_size 25m;
 
