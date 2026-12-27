@@ -31,6 +31,19 @@
       ],
       "exclude": [],
       "cleanTargets": false
+    },
+    "res-config": {
+      "description": "多项目热更资源配置后台（MD5 Manifest / 秒级回滚）",
+      "sourceDir": "../res-config-server",
+      "buildCommand": "npm.cmd run build",
+      "include": [
+        "dist",
+        "package.json",
+        "package-lock.json",
+        ".env.example"
+      ],
+      "exclude": [],
+      "cleanTargets": false
     }
   },
   "_examples": {

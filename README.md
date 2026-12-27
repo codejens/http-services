@@ -12,6 +12,7 @@
 | `services/linxi` | `linxi-api` | `3753` | `linxi-api.ccgame.de5.net` | Linxi 小程序后端 API |
 | `services/linxi` | `linxi-admin` | `3754` | `linxi-admin.ccgame.de5.net` | Linxi 后台管理与试卷导入 |
 | `services/r2-manager` | `r2-manager` | `3755` | `r2.ccgame.de5.net` | Cloudflare R2 资源管理站点（浏览 / 上传 / 删除） |
+| `services/res-config` | `res-config` | `3756` | `res.ccgame.de5.net` | 多项目热更资源配置后台（MD5 Manifest / 秒级回滚） |
 
 > 后续新增或下线服务时，请同步更新上表，避免端口冲突。
 

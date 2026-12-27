@@ -1,0 +1,17 @@
+{
+  "name": "res-config-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-project hot-update resource config server with zero runtime dependencies",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc && node dist/index.js",
+    "test": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
