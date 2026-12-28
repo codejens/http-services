@@ -23,6 +23,13 @@ function createApp() {
     app.use(express_1.default.json({ limit: '5mb' }));
     const uploadDir = path_1.default.resolve(process.env.UPLOAD_DIR || path_1.default.resolve(process.cwd(), 'uploads'));
     app.use('/uploads', express_1.default.static(uploadDir));
+    for (const assetsDir of [
+        path_1.default.resolve(process.cwd(), 'assets'),
+        path_1.default.resolve(__dirname, '../assets'),
+        path_1.default.resolve(__dirname, '../../assets'),
+    ]) {
+        app.use('/uploads', express_1.default.static(assetsDir));
+    }
     app.get('/api/health', (_req, res) => {
         res.json({
             status: 'ok',
