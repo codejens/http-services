@@ -33,6 +33,7 @@
         <span id="bucket-badge" class="badge">未配置</span>
       </div>
       <div class="topbar-right">
+        <button id="btn-history" class="btn btn-ghost">上传记录</button>
         <span id="user-label" class="muted"></span>
         <button id="btn-logout" class="btn btn-ghost">退出</button>
       </div>
@@ -43,6 +44,19 @@
         尚未检测到有效的 R2 配置，请先在服务器 <code>config.local.json</code>（或环境变量）中填写
         <code>endpoint</code>、<code>accessKeyId</code>、<code>secretAccessKey</code> 和 <code>bucket</code> 后重启服务。
       </div>
+
+      <!-- 项目切换栏 -->
+      <section class="panel project-bar">
+        <div class="project-bar-left">
+          <span class="project-bar-label">项目：</span>
+          <div id="project-tabs" class="project-tabs"></div>
+        </div>
+        <div class="project-bar-right">
+          <button id="btn-add-project" class="btn btn-sm btn-secondary">+ 添加项目</button>
+          <button id="btn-edit-project" class="btn btn-sm btn-ghost hidden">编辑当前</button>
+          <button id="btn-delete-project" class="btn btn-sm btn-danger-outline hidden">删除当前</button>
+        </div>
+      </section>
 
       <!-- 导航与操作栏 -->
       <section class="panel toolbar-panel">
@@ -63,10 +77,11 @@
             <button id="btn-delete-prefix" class="btn btn-danger-outline hidden">清空当前目录</button>
           </div>
           <div class="actions-right">
-            <label class="checkbox-inline" title="若远端已存在同名且字节大小完全一致的文件则跳过">
+            <label class="checkbox-inline" title="上传前先拉取目标前缀文件列表，若远端已存在同名且字节大小完全一致的文件则直接跳过（零字节上传）">
               <input id="chk-skip-existing" type="checkbox" checked />
-              跳过同名同大小（增量上传）
+              增量秒传（跳过远端同名同大小）
             </label>
+            <input id="exclude-input" type="text" class="exclude-input" title="上传时自动忽略的文件名或通配符（逗号分隔）" placeholder="忽略文件，如 build-meta.json, *.meta" />
             <input id="filter-input" type="search" class="filter-input" placeholder="筛选当前页..." />
           </div>
         </div>
@@ -131,6 +146,57 @@
         </div>
       </div>
       <div id="preview-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 上传记录弹窗 -->
+  <div id="history-modal" class="modal hidden">
+    <div class="modal-backdrop" id="history-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title">更新与上传记录</div>
+        <div class="modal-header-actions">
+          <label id="history-scope-wrap" class="checkbox-inline hidden">
+            <input id="chk-history-current-project" type="checkbox" checked />
+            仅看当前项目
+          </label>
+          <button id="history-refresh" class="btn btn-sm btn-secondary">刷新</button>
+          <button id="history-clear" class="btn btn-sm btn-danger-outline">清空记录</button>
+          <button id="history-close" class="btn btn-sm btn-ghost">关闭</button>
+        </div>
+      </div>
+      <div id="history-body" class="modal-body history-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 项目新增/编辑弹窗 -->
+  <div id="project-modal" class="modal hidden">
+    <div class="modal-backdrop" id="project-backdrop"></div>
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div id="project-modal-title" class="modal-title">添加项目</div>
+        <div class="modal-header-actions">
+          <button id="project-close" class="btn btn-sm btn-ghost">关闭</button>
+        </div>
+      </div>
+      <form id="project-form" class="modal-body project-form">
+        <input id="project-id" type="hidden" />
+        <div class="field">
+          <label for="project-name">项目名称</label>
+          <input id="project-name" type="text" required placeholder="例如 SGSlg" />
+        </div>
+        <div class="field">
+          <label for="project-prefix">R2 目录前缀</label>
+          <input id="project-prefix" type="text" required placeholder="例如 sgslg/h5/" />
+        </div>
+        <div class="field">
+          <label for="project-exclude">忽略规则（可选）</label>
+          <input id="project-exclude" type="text" placeholder="留空使用默认规则，如 build-meta.json, *.meta" />
+        </div>
+        <div class="project-form-actions">
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
     </div>
   </div>
 

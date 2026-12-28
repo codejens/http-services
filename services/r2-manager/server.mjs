@@ -19,9 +19,21 @@ import {
   deleteObjects,
   deletePrefix,
   getObject,
+  listAllObjectsMap,
   listObjects,
   uploadObject,
 } from './r2.mjs'
+import {
+  addUploadHistory,
+  clearUploadHistory,
+  deleteUploadHistory,
+  listUploadHistory,
+} from './history.mjs'
+import {
+  deleteProject,
+  listProjects,
+  saveProject,
+} from './projects.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -97,6 +109,79 @@ app.get('/api/objects', async (req, res) => {
     const maxKeys = Number(req.query.limit || 200)
     const data = await listObjects({ prefix, continuationToken, maxKeys })
     res.json({ ok: true, ...data })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.get('/api/objects-map', async (req, res) => {
+  try {
+    const prefix = String(req.query.prefix || '')
+    const data = await listAllObjectsMap(prefix)
+    res.json({ ok: true, ...data })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.get('/api/projects', (_req, res) => {
+  try {
+    res.json({ ok: true, projects: listProjects() })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.post('/api/projects', express.json({ limit: '64kb' }), (req, res) => {
+  try {
+    const result = saveProject(req.body || {})
+    res.json({ ok: true, ...result })
+  } catch (err) {
+    sendErr(res, err, 400)
+  }
+})
+
+app.delete('/api/projects/:id', (req, res) => {
+  try {
+    const result = deleteProject(req.params.id)
+    res.json({ ok: true, ...result })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.get('/api/upload-history', (req, res) => {
+  try {
+    const limit = Number(req.query.limit || 50)
+    const projectId = String(req.query.projectId || '')
+    res.json({ ok: true, records: listUploadHistory(limit, projectId) })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.post('/api/upload-history', express.json({ limit: '512kb' }), (req, res) => {
+  try {
+    const record = addUploadHistory({ ...(req.body || {}), username: req.r2User })
+    res.json({ ok: true, record })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.delete('/api/upload-history/:id', (req, res) => {
+  try {
+    const deleted = deleteUploadHistory(req.params.id)
+    res.json({ ok: true, deleted })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.post('/api/upload-history/clear', (_req, res) => {
+  try {
+    clearUploadHistory()
+    res.json({ ok: true })
   } catch (err) {
     sendErr(res, err, 500)
   }

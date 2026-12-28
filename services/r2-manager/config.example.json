@@ -5,6 +5,7 @@
   "password": "change-me",
   "sessionHours": 24,
   "maxFileSizeMB": 100,
+  "projects": [],
   "r2": {
     "endpoint": "https://<account-id>.r2.cloudflarestorage.com",
     "accessKeyId": "",

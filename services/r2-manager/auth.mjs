@@ -40,6 +40,7 @@ function loadConfig() {
     sessionHours: Number(process.env.R2_SESSION_HOURS || cfg.sessionHours || 24),
     maxFileSizeMB: Number.isFinite(maxFileSizeMB) && maxFileSizeMB > 0 ? maxFileSizeMB : 100,
     configFile: localFile,
+    projects: Array.isArray(cfg.projects) ? cfg.projects : [],
     r2: {
       endpoint: String(process.env.R2_ENDPOINT ?? cfg.r2.endpoint ?? '').trim().replace(/\/+$/, ''),
       accessKeyId: String(process.env.R2_ACCESS_KEY_ID ?? cfg.r2.accessKeyId ?? '').trim(),

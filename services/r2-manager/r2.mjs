@@ -167,6 +167,48 @@ export async function listObjects({ prefix = '', continuationToken = '', maxKeys
   }
 }
 
+export async function listAllObjectsMap(prefix = '', maxObjects = 50000) {
+  const s3 = getClient()
+  const normPrefix = normalizePrefix(prefix)
+  const limit = Math.max(1, Number(maxObjects) || 50000)
+  const objects = {}
+  let total = 0
+  let continuationToken
+
+  do {
+    const res = await s3.send(
+      new ListObjectsV2Command({
+        Bucket: r2Config.r2.bucket,
+        Prefix: normPrefix || undefined,
+        MaxKeys: 1000,
+        ContinuationToken: continuationToken,
+      }),
+    )
+    const contents = res.Contents || []
+    for (const obj of contents) {
+      if (!obj.Key) continue
+      objects[obj.Key] = obj.Size ?? 0
+      total += 1
+      if (total >= limit) {
+        return {
+          prefix: normPrefix,
+          total,
+          truncated: true,
+          objects,
+        }
+      }
+    }
+    continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined
+  } while (continuationToken)
+
+  return {
+    prefix: normPrefix,
+    total,
+    truncated: Boolean(continuationToken),
+    objects,
+  }
+}
+
 export async function uploadObject({ key, body, contentType, skipIfSameSize = false }) {
   const s3 = getClient()
   const normKey = normalizeKey(key)
