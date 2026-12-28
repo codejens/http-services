@@ -71,7 +71,8 @@
         <div class="actions-row">
           <div class="actions-left">
             <button id="btn-upload-files" class="btn btn-primary">上传文件</button>
-            <button id="btn-upload-folder" class="btn btn-secondary">上传文件夹</button>
+            <button id="btn-upload-folder" class="btn btn-secondary" title="上传整个文件夹（保留外层文件夹名）">上传文件夹</button>
+            <button id="btn-upload-folder-contents" class="btn btn-secondary" title="选择本地目录，将其内部所有文件和子文件夹直接上传到当前目录（不含外层文件夹名）">上传目录内容</button>
             <button id="btn-refresh" class="btn btn-ghost">刷新</button>
             <button id="btn-batch-delete" class="btn btn-danger hidden">删除选中 (<span id="selected-count">0</span>)</button>
             <button id="btn-delete-prefix" class="btn btn-danger-outline hidden">清空当前目录</button>
@@ -88,6 +89,7 @@
 
         <input id="input-files" type="file" multiple class="hidden" />
         <input id="input-folder" type="file" webkitdirectory directory multiple class="hidden" />
+        <input id="input-folder-contents" type="file" webkitdirectory directory multiple class="hidden" />
       </section>
 
       <!-- 拖拽上传区 -->

@@ -833,7 +833,14 @@ function formatDuration(ms) {
   return `${(n / 1000).toFixed(1)} s`
 }
 
+function stripTopFolder(relPath) {
+  const clean = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  const idx = clean.indexOf('/')
+  return idx >= 0 ? clean.slice(idx + 1) : clean
+}
+
 function sourceLabel(source) {
+  if (source === 'folder-contents') return '目录内容'
   if (source === 'folder') return '文件夹'
   if (source === 'drop') return '拖拽'
   if (source === 'files') return '文件'
@@ -1138,6 +1145,7 @@ $('chk-all').addEventListener('change', (e) => {
 
 $('btn-upload-files').addEventListener('click', () => $('input-files').click())
 $('btn-upload-folder').addEventListener('click', () => $('input-folder').click())
+$('btn-upload-folder-contents').addEventListener('click', () => $('input-folder-contents').click())
 
 $('input-files').addEventListener('change', (e) => {
   const files = Array.from(e.target.files || [])
@@ -1151,6 +1159,20 @@ $('input-folder').addEventListener('change', (e) => {
   const files = Array.from(e.target.files || [])
   if (files.length) {
     enqueueUploads(files.map((file) => ({ file, relativePath: file.webkitRelativePath || file.name })), 'folder')
+  }
+  e.target.value = ''
+})
+
+$('input-folder-contents').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files || [])
+  if (files.length) {
+    enqueueUploads(
+      files.map((file) => ({
+        file,
+        relativePath: stripTopFolder(file.webkitRelativePath || file.name),
+      })),
+      'folder-contents',
+    )
   }
   e.target.value = ''
 })
