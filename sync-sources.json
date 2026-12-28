@@ -21,6 +21,7 @@
       "buildCommand": "npm.cmd --prefix server run build",
       "include": [
         { "from": "server/dist", "to": "dist" },
+        { "from": "server/assets", "to": "assets" },
         { "from": "server/prisma/schema.prisma", "to": "prisma/schema.prisma" },
         { "from": "server/package.json", "to": "package.json" },
         { "from": "server/package-lock.json", "to": "package-lock.json" },
