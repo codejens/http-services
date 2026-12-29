@@ -1,11 +1,21 @@
 {
-  "name": "softbook",
+  "name": "miniprogram-ts-less-quickstart",
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "export:nav": "node scripts/export-nav.mjs",
+    "export:questions": "node scripts/export-questions.mjs",
+    "normalize:exam": "node scripts/normalize-exam.mjs",
+    "generate:exam-loader": "node scripts/generate-exam-loader.mjs",
+    "generate:jx": "node scripts/generate-explanations.mjs",
+    "update:exam": "node scripts/export-questions.mjs && node scripts/normalize-exam.mjs",
     "admin": "node admin/server.mjs",
     "server": "node server/index.mjs",
-    "generate:jx": "node scripts/generate-explanations.mjs"
+    "sync:deploy": "node scripts/sync-deploy.mjs",
+    "sync:deploy:push": "node scripts/sync-deploy.mjs --push",
+    "res:build": "node ../res-md5-publisher/dist/cli.js build --config res-cdn.config.json",
+    "res:upload:dry": "node ../res-md5-publisher/dist/cli.js upload --config res-cdn.config.json --dry-run",
+    "res:publish": "node ../res-md5-publisher/dist/cli.js publish --config res-cdn.config.json"
   },
   "keywords": [],
   "author": "",

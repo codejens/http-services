@@ -95,7 +95,7 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
   btn.onclick = () => {
     state.mode = btn.dataset.mode
     document.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b === btn))
-    const fullWidth = state.mode === 'nav' || state.mode === 'ai'
+    const fullWidth = state.mode === 'nav' || state.mode === 'ai' || state.mode === 'feedback'
     $('bankSidebar').classList.toggle('hidden', state.mode !== 'bank')
     $('mockSidebar').classList.toggle('hidden', state.mode !== 'mock')
     $('sidebar').classList.toggle('hidden', fullWidth)
@@ -105,6 +105,7 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
     if (state.mode === 'mock') loadMockList()
     if (state.mode === 'nav') loadNavEditor()
     if (state.mode === 'ai') loadAiPanel()
+    if (state.mode === 'feedback') loadFeedbackList()
   }
 })
 
@@ -114,6 +115,7 @@ function hideEditors() {
   $('mockEditor').classList.add('hidden')
   $('navEditor').classList.add('hidden')
   $('aiEditor').classList.add('hidden')
+  $('feedbackEditor').classList.add('hidden')
 }
 
 function renderSubjects() {
@@ -1069,6 +1071,74 @@ $('btnAiStop').onclick = async () => {
     toast(err.message)
   }
 }
+
+/** ---------- 用户反馈管理 ---------- */
+
+function formatDateTime(ts) {
+  if (!ts) return '-'
+  const d = new Date(Number(ts))
+  if (Number.isNaN(d.getTime())) return '-'
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+async function loadFeedbackList() {
+  $('emptyTip').classList.add('hidden')
+  $('feedbackEditor').classList.remove('hidden')
+  try {
+    const { list, total } = await api('/api/feedback')
+    $('feedbackSummary').textContent = `共 ${total || 0} 条`
+    renderFeedbackList(list || [])
+  } catch (err) {
+    toast(err.message)
+  }
+}
+
+function renderFeedbackList(list) {
+  const box = $('feedbackList')
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">暂无用户反馈</div>'
+    return
+  }
+  box.innerHTML = list
+    .map((item) => {
+      const target = item.title ? `<span class="fb-tag">${esc(item.title)}</span>` : ''
+      const tel = item.tel ? `<span>联系：${esc(item.tel)}</span>` : '<span>未留联系方式</span>'
+      const openid = item.openid ? `<span>openid：${esc(item.openid)}</span>` : ''
+      return `
+        <div class="fb-card">
+          <div class="fb-head">
+            <div class="fb-meta">
+              <strong>${formatDateTime(item.createdAt)}</strong>
+              ${target}
+              ${tel}
+              ${openid}
+            </div>
+            <button type="button" class="btn sm danger" data-fb-del="${item.idx}" data-fb-ts="${item.createdAt || 0}">删除</button>
+          </div>
+          <div class="fb-content">${esc(item.content || '')}</div>
+        </div>
+      `
+    })
+    .join('')
+}
+
+$('btnRefreshFeedback').onclick = () => loadFeedbackList()
+
+$('feedbackList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-fb-del]')
+  if (!btn) return
+  const idx = btn.dataset.fbDel
+  const ts = btn.dataset.fbTs || '0'
+  if (!confirm('确认删除这条用户反馈吗？')) return
+  try {
+    await api(`/api/feedback/${idx}?createdAt=${encodeURIComponent(ts)}`, { method: 'DELETE' })
+    toast('已删除')
+    await loadFeedbackList()
+  } catch (err) {
+    toast(err.message)
+  }
+})
 
 async function init() {
   if (!(await checkAuth())) return

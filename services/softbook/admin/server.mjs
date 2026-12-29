@@ -6,6 +6,7 @@
  * 环境变量: ADMIN_USER, ADMIN_PASS, ADMIN_PORT, EXAM_CDN, EXAM_IMG_CDN
  */
 import express from 'express'
+import fs from 'fs'
 import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -51,6 +52,7 @@ import {
 } from './jx-engine.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const FEEDBACK_FILE = path.resolve(__dirname, '../server/data/feedback.json')
 const app = express()
 const PORT = process.env.ADMIN_PORT || 3751
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } })
@@ -612,6 +614,59 @@ app.post('/api/ai/job/stop', (_req, res) => {
   aiJob.status = 'stopping'
   appendAiLog('收到停止请求，正在等待进行中的请求完成后保存进度...')
   res.json({ ok: true, msg: '已发送停止指令，正在保存当前进度...' })
+})
+
+/** ---------- 用户反馈管理 API ---------- */
+
+function readFeedbackList() {
+  if (!fs.existsSync(FEEDBACK_FILE)) return []
+  try {
+    const data = JSON.parse(fs.readFileSync(FEEDBACK_FILE, 'utf8'))
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
+
+function writeFeedbackList(list) {
+  fs.mkdirSync(path.dirname(FEEDBACK_FILE), { recursive: true })
+  const tmpPath = `${FEEDBACK_FILE}.${process.pid}.${Date.now()}.tmp`
+  fs.writeFileSync(tmpPath, JSON.stringify(list, null, 2), 'utf8')
+  fs.renameSync(tmpPath, FEEDBACK_FILE)
+}
+
+app.get('/api/feedback', (_req, res) => {
+  try {
+    const raw = readFeedbackList()
+    const list = raw
+      .map((item, idx) => ({ ...item, idx }))
+      .reverse()
+    res.json({ ok: true, list, total: list.length })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
+})
+
+app.delete('/api/feedback/:idx', (req, res) => {
+  try {
+    const idx = Number(req.params.idx)
+    if (!Number.isInteger(idx) || idx < 0) {
+      return sendErr(res, new Error('无效的反馈索引'), 400)
+    }
+    const list = readFeedbackList()
+    if (idx >= list.length) {
+      return res.status(404).json({ ok: false, msg: '反馈记录不存在' })
+    }
+    const expectedTs = req.query.createdAt ? Number(req.query.createdAt) : 0
+    if (expectedTs && Number(list[idx]?.createdAt || 0) !== expectedTs) {
+      return res.status(409).json({ ok: false, msg: '反馈列表已变化，请刷新后重试' })
+    }
+    list.splice(idx, 1)
+    writeFeedbackList(list)
+    res.json({ ok: true, total: list.length })
+  } catch (err) {
+    sendErr(res, err, 500)
+  }
 })
 
 app.listen(PORT, () => {

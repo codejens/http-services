@@ -5,15 +5,10 @@ import { PROVINCES, normalizeProvince } from './region.mjs'
 import { todayCstYmd } from './seasons.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const DATA_DIR = process.env.SERVER_DATA_DIR
-  ? path.resolve(process.env.SERVER_DATA_DIR)
-  : path.join(__dirname, 'data')
+const DATA_DIR = path.join(__dirname, 'data')
 const SYNC_DIR = path.join(DATA_DIR, 'sync')
 const SEASON_RANK_DIR = path.join(DATA_DIR, 'rank_seasons')
-const UPLOAD_DIR = process.env.SERVER_UPLOAD_DIR
-  ? path.resolve(process.env.SERVER_UPLOAD_DIR)
-  : path.join(__dirname, 'uploads')
-export const AVATAR_DIR = path.join(UPLOAD_DIR, 'avatars')
+export const AVATAR_DIR = path.join(__dirname, 'uploads', 'avatars')
 
 const RANK_FILE = path.join(DATA_DIR, 'rank.json')
 const MEMBERSHIP_FILE = path.join(DATA_DIR, 'membership.json')
@@ -541,4 +536,397 @@ export function appendFeedback(item) {
   list.push(item)
   writeJsonAtomic(FEEDBACK_FILE, list)
   return item
+}
+
+// ── 全站高频易错题统计 ────────────────────────────────────
+
+const HOT_WRONG_FILE = path.join(DATA_DIR, 'hot_wrong.json')
+
+export function recordQuestionStat(kmId, paperId, paperQIndex, isCorrect) {
+  const kId = String(kmId || '').trim()
+  const pId = String(paperId || '').trim()
+  const qIdx = Math.floor(Number(paperQIndex))
+  if (!kId || !pId || !Number.isFinite(qIdx) || qIdx < 0) return null
+
+  const map = readJson(HOT_WRONG_FILE, {})
+  if (!map[kId]) map[kId] = {}
+  const key = `${pId}:${qIdx}`
+  const prev = map[kId][key] || { paperId: pId, paperQIndex: qIdx, rightCount: 0, wrongCount: 0 }
+  if (isCorrect) prev.rightCount += 1
+  else prev.wrongCount += 1
+  prev.updatedAt = Date.now()
+  map[kId][key] = prev
+  writeJsonAtomic(HOT_WRONG_FILE, map)
+  return prev
+}
+
+export function listHotWrong(kmId, limit = 50) {
+  const kId = String(kmId || '').trim()
+  if (!kId) return []
+  const map = readJson(HOT_WRONG_FILE, {})
+  const bucket = map[kId] || {}
+  const max = clampInt(limit, 1, 100)
+  return Object.values(bucket)
+    .filter((item) => item && item.wrongCount > 0)
+    .map((item) => {
+      const rightCount = Number(item.rightCount) || 0
+      const wrongCount = Number(item.wrongCount) || 0
+      const total = rightCount + wrongCount
+      const accuracy = total > 0 ? Math.round((rightCount / total) * 100) : 0
+      return {
+        paperId: String(item.paperId),
+        paperQIndex: Number(item.paperQIndex) || 0,
+        rightCount,
+        wrongCount,
+        total,
+        accuracy,
+        errorRate: total > 0 ? wrongCount / total : 0,
+      }
+    })
+    .sort((a, b) => (b.errorRate - a.errorRate) || (b.wrongCount - a.wrongCount))
+    .slice(0, max)
+    .map(({ errorRate, ...rest }) => rest)
+}
+
+// ── 考友口诀 / 笔记 ──────────────────────────────────────
+
+const NOTES_FILE = path.join(DATA_DIR, 'notes.json')
+
+function sanitizeNote(note, viewerOpenid) {
+  const likedBy = Array.isArray(note.likedBy) ? note.likedBy : []
+  return {
+    id: note.id,
+    nickName: note.nickName || '考友',
+    avatarUrl: note.avatarUrl || '',
+    content: note.content,
+    likes: likedBy.length,
+    liked: Boolean(viewerOpenid && likedBy.includes(viewerOpenid)),
+    isMine: Boolean(viewerOpenid && note.openid === viewerOpenid),
+    createdAt: note.createdAt,
+  }
+}
+
+export function listQuestionNotes(qKey, viewerOpenid = '') {
+  const key = String(qKey || '').trim()
+  if (!key) return []
+  const map = readJson(NOTES_FILE, {})
+  const list = Array.isArray(map[key]) ? map[key] : []
+  return list
+    .filter((n) => n && !n.hidden && ((Array.isArray(n.reportedBy) ? n.reportedBy.length : 0) < 3))
+    .sort((a, b) => {
+      const la = Array.isArray(a.likedBy) ? a.likedBy.length : 0
+      const lb = Array.isArray(b.likedBy) ? b.likedBy.length : 0
+      return (lb - la) || ((b.createdAt || 0) - (a.createdAt || 0))
+    })
+    .map((n) => sanitizeNote(n, viewerOpenid))
+}
+
+export function addQuestionNote(qKey, { openid, nickName, avatarUrl, content }) {
+  const key = String(qKey || '').trim().slice(0, 120)
+  const text = String(content || '').trim()
+  if (!key) {
+    const err = new Error('缺少题目标识')
+    err.statusCode = 400
+    throw err
+  }
+  if (text.length < 2 || text.length > 300) {
+    const err = new Error('口诀/笔记长度需在 2~300 字之间')
+    err.statusCode = 400
+    throw err
+  }
+
+  const map = readJson(NOTES_FILE, {})
+  const list = Array.isArray(map[key]) ? map[key] : []
+  const mineCount = list.filter((n) => n.openid === openid && !n.hidden).length
+  if (mineCount >= 3) {
+    const err = new Error('每道题最多可发布 3 条笔记')
+    err.statusCode = 400
+    throw err
+  }
+
+  const note = {
+    id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    openid,
+    nickName: String(nickName || '考友').slice(0, 32),
+    avatarUrl: String(avatarUrl || '').slice(0, 300),
+    content: text,
+    likedBy: [],
+    reportedBy: [],
+    hidden: false,
+    createdAt: Date.now(),
+  }
+  list.unshift(note)
+  map[key] = list
+  writeJsonAtomic(NOTES_FILE, map)
+  return sanitizeNote(note, openid)
+}
+
+export function toggleNoteLike(qKey, noteId, openid) {
+  const key = String(qKey || '').trim()
+  const map = readJson(NOTES_FILE, {})
+  const list = Array.isArray(map[key]) ? map[key] : []
+  const note = list.find((n) => n.id === noteId && !n.hidden)
+  if (!note) return null
+  if (!Array.isArray(note.likedBy)) note.likedBy = []
+  const idx = note.likedBy.indexOf(openid)
+  let liked = false
+  if (idx >= 0) {
+    note.likedBy.splice(idx, 1)
+    liked = false
+  } else {
+    note.likedBy.push(openid)
+    liked = true
+  }
+  writeJsonAtomic(NOTES_FILE, map)
+  return { likes: note.likedBy.length, liked }
+}
+
+export function reportQuestionNote(qKey, noteId, openid) {
+  const key = String(qKey || '').trim()
+  const map = readJson(NOTES_FILE, {})
+  const list = Array.isArray(map[key]) ? map[key] : []
+  const note = list.find((n) => n.id === noteId && !n.hidden)
+  if (!note) return null
+  if (!Array.isArray(note.reportedBy)) note.reportedBy = []
+  if (!note.reportedBy.includes(openid)) {
+    note.reportedBy.push(openid)
+  }
+  if (note.reportedBy.length >= 3) {
+    note.hidden = true
+  }
+  writeJsonAtomic(NOTES_FILE, map)
+  return { ok: true, hidden: Boolean(note.hidden) }
+}
+
+export function deleteQuestionNote(qKey, noteId, openid) {
+  const key = String(qKey || '').trim()
+  const map = readJson(NOTES_FILE, {})
+  const list = Array.isArray(map[key]) ? map[key] : []
+  const idx = list.findIndex((n) => n.id === noteId && n.openid === openid)
+  if (idx < 0) return false
+  list.splice(idx, 1)
+  map[key] = list
+  writeJsonAtomic(NOTES_FILE, map)
+  return true
+}
+
+// ── 3~5 人备考冲刺小队 ────────────────────────────────────
+
+const TEAMS_FILE = path.join(DATA_DIR, 'teams.json')
+export const MAX_TEAM_MEMBERS = 5
+
+function genTeamId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let s = 'T'
+  for (let i = 0; i < 6; i += 1) {
+    s += chars[Math.floor(Math.random() * chars.length)]
+  }
+  return s
+}
+
+function formatTeam(team, viewerOpenid = '') {
+  if (!team) return null
+  const today = todayCstYmd()
+  const members = (Array.isArray(team.members) ? team.members : []).map((m) => ({
+    openid: m.openid,
+    nickName: m.nickName || '考友',
+    avatarUrl: m.avatarUrl || '',
+    isOwner: m.openid === team.ownerOpenid,
+    isMe: Boolean(viewerOpenid && m.openid === viewerOpenid),
+    todayCount: m.lastDate === today ? (Number(m.todayCount) || 0) : 0,
+    joinedAt: m.joinedAt || 0,
+  }))
+  const todayTotal = members.reduce((sum, m) => sum + m.todayCount, 0)
+  const pokes = (Array.isArray(team.pokes) ? team.pokes : []).slice(0, 10)
+  return {
+    id: team.id,
+    name: team.name,
+    subject: team.subject || '软考备考',
+    maxMembers: MAX_TEAM_MEMBERS,
+    memberCount: members.length,
+    isOwner: Boolean(viewerOpenid && team.ownerOpenid === viewerOpenid),
+    isMember: Boolean(viewerOpenid && members.some((m) => m.openid === viewerOpenid)),
+    todayTotal,
+    members,
+    pokes,
+    createdAt: team.createdAt || 0,
+  }
+}
+
+function findTeamEntryByMember(map, openid) {
+  for (const team of Object.values(map)) {
+    if (team && Array.isArray(team.members) && team.members.some((m) => m.openid === openid)) {
+      return team
+    }
+  }
+  return null
+}
+
+export function getTeamById(teamId, viewerOpenid = '') {
+  const id = String(teamId || '').trim().toUpperCase()
+  if (!id) return null
+  const map = readJson(TEAMS_FILE, {})
+  return formatTeam(map[id] || null, viewerOpenid)
+}
+
+export function getUserTeam(openid) {
+  if (!openid) return null
+  const map = readJson(TEAMS_FILE, {})
+  const team = findTeamEntryByMember(map, openid)
+  return formatTeam(team, openid)
+}
+
+export function createTeam(openid, { name, subject, nickName, avatarUrl }) {
+  const cleanName = String(name || '').trim()
+  if (cleanName.length < 2 || cleanName.length > 16) {
+    const err = new Error('队名长度需在 2~16 字之间')
+    err.statusCode = 400
+    throw err
+  }
+  const map = readJson(TEAMS_FILE, {})
+  if (findTeamEntryByMember(map, openid)) {
+    const err = new Error('你已加入一个备考小队，请先退出当前小队')
+    err.statusCode = 400
+    throw err
+  }
+
+  let id = genTeamId()
+  while (map[id]) id = genTeamId()
+
+  const team = {
+    id,
+    name: cleanName,
+    subject: String(subject || '软考备考').trim().slice(0, 24),
+    ownerOpenid: openid,
+    members: [
+      {
+        openid,
+        nickName: String(nickName || '队长').slice(0, 32),
+        avatarUrl: String(avatarUrl || '').slice(0, 300),
+        todayCount: 0,
+        lastDate: todayCstYmd(),
+        joinedAt: Date.now(),
+      },
+    ],
+    pokes: [],
+    pokeLogs: {},
+    createdAt: Date.now(),
+  }
+  map[id] = team
+  writeJsonAtomic(TEAMS_FILE, map)
+  return formatTeam(team, openid)
+}
+
+export function joinTeam(teamId, openid, { nickName, avatarUrl }) {
+  const id = String(teamId || '').trim().toUpperCase()
+  const map = readJson(TEAMS_FILE, {})
+  const team = map[id]
+  if (!team) {
+    const err = new Error('小队不存在或已解散')
+    err.statusCode = 404
+    throw err
+  }
+  if (team.members.some((m) => m.openid === openid)) {
+    return formatTeam(team, openid)
+  }
+  if (findTeamEntryByMember(map, openid)) {
+    const err = new Error('你已加入其他小队，请先退出后再加入新小队')
+    err.statusCode = 400
+    throw err
+  }
+  if (team.members.length >= MAX_TEAM_MEMBERS) {
+    const err = new Error(`小队已满（最多 ${MAX_TEAM_MEMBERS} 人）`)
+    err.statusCode = 400
+    throw err
+  }
+
+  team.members.push({
+    openid,
+    nickName: String(nickName || '考友').slice(0, 32),
+    avatarUrl: String(avatarUrl || '').slice(0, 300),
+    todayCount: 0,
+    lastDate: todayCstYmd(),
+    joinedAt: Date.now(),
+  })
+  writeJsonAtomic(TEAMS_FILE, map)
+  return formatTeam(team, openid)
+}
+
+export function leaveTeam(openid) {
+  const map = readJson(TEAMS_FILE, {})
+  const team = findTeamEntryByMember(map, openid)
+  if (!team) return { ok: true, dissolved: false }
+  team.members = team.members.filter((m) => m.openid !== openid)
+  if (team.members.length === 0) {
+    delete map[team.id]
+    writeJsonAtomic(TEAMS_FILE, map)
+    return { ok: true, dissolved: true }
+  }
+  if (team.ownerOpenid === openid) {
+    team.ownerOpenid = team.members[0].openid
+  }
+  writeJsonAtomic(TEAMS_FILE, map)
+  return { ok: true, dissolved: false }
+}
+
+export function syncTeamCheckin(openid, todayCount, nickName, avatarUrl) {
+  const map = readJson(TEAMS_FILE, {})
+  const team = findTeamEntryByMember(map, openid)
+  if (!team) return null
+  const member = team.members.find((m) => m.openid === openid)
+  if (!member) return null
+  const today = todayCstYmd()
+  const count = clampInt(todayCount, 0, 5000)
+  if (member.lastDate === today) {
+    member.todayCount = Math.max(Number(member.todayCount) || 0, count)
+  } else {
+    member.todayCount = count
+    member.lastDate = today
+  }
+  if (nickName) member.nickName = String(nickName).slice(0, 32)
+  if (avatarUrl) member.avatarUrl = String(avatarUrl).slice(0, 300)
+  writeJsonAtomic(TEAMS_FILE, map)
+  return formatTeam(team, openid)
+}
+
+export function pokeTeamMember(openid, targetOpenid) {
+  if (!targetOpenid || targetOpenid === openid) {
+    const err = new Error('不能拍自己哦')
+    err.statusCode = 400
+    throw err
+  }
+  const map = readJson(TEAMS_FILE, {})
+  const team = findTeamEntryByMember(map, openid)
+  if (!team) {
+    const err = new Error('你还没有加入备考小队')
+    err.statusCode = 400
+    throw err
+  }
+  const fromMember = team.members.find((m) => m.openid === openid)
+  const targetMember = team.members.find((m) => m.openid === targetOpenid)
+  if (!fromMember || !targetMember) {
+    const err = new Error('该考友不在你的小队中')
+    err.statusCode = 400
+    throw err
+  }
+
+  const today = todayCstYmd()
+  if (!team.pokeLogs || typeof team.pokeLogs !== 'object') team.pokeLogs = {}
+  const logKey = `${today}:${openid}:${targetOpenid}`
+  if (team.pokeLogs[logKey]) {
+    const err = new Error('今天已经提醒过TA啦')
+    err.statusCode = 400
+    throw err
+  }
+  team.pokeLogs[logKey] = Date.now()
+
+  if (!Array.isArray(team.pokes)) team.pokes = []
+  team.pokes.unshift({
+    id: `p_${Date.now()}`,
+    text: `${fromMember.nickName || '队友'} 拍了拍 ${targetMember.nickName || '队友'}：今天刷题了吗？`,
+    createdAt: Date.now(),
+  })
+  team.pokes = team.pokes.slice(0, 10)
+  writeJsonAtomic(TEAMS_FILE, map)
+  return formatTeam(team, openid)
 }

@@ -6,9 +6,7 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 function loadConfig() {
-  const localFile = process.env.ADMIN_CONFIG_FILE
-    ? path.resolve(process.env.ADMIN_CONFIG_FILE)
-    : path.join(__dirname, 'config.local.json')
+  const localFile = path.join(__dirname, 'config.local.json')
   const exampleFile = path.join(__dirname, 'config.example.json')
   const example = JSON.parse(fs.readFileSync(exampleFile, 'utf8'))
   const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : {}
@@ -34,7 +32,7 @@ export function getExamImgBase() {
   const img = adminConfig.examImgCdn || ''
   if (img) return img.endsWith('/') ? img : `${img}/`
   const cdn = getExamCdn()
-  if (cdn) return `${cdn}exam/images/`
+  if (cdn) return `${cdn}images/`
   return '/media/exam/'
 }
 

@@ -16,13 +16,8 @@ import { readPaperIndex } from './data-store.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..')
 export const EXAMPLE_CFG_FILE = path.join(ROOT, 'scripts/llm.example.json')
-export const LOCAL_CFG_FILE = process.env.LLM_CONFIG_FILE
-  ? path.resolve(process.env.LLM_CONFIG_FILE)
-  : path.join(ROOT, 'scripts/llm.local.json')
-const ADMIN_DATA_DIR = process.env.ADMIN_DATA_DIR
-  ? path.resolve(process.env.ADMIN_DATA_DIR)
-  : path.join(__dirname, 'data')
-export const EXAM_DIR = path.join(ADMIN_DATA_DIR, 'exam')
+export const LOCAL_CFG_FILE = path.join(ROOT, 'scripts/llm.local.json')
+export const EXAM_DIR = path.join(__dirname, 'data/exam')
 export const NAV_FILE = path.join(EXAM_DIR, 'nav.json')
 export const SUBJECTS_DIR = path.join(EXAM_DIR, 'subjects')
 export const FAILED_FILE = path.join(EXAM_DIR, 'jx-failed.json')
@@ -77,7 +72,7 @@ export function loadLlmConfig(overrides = {}) {
   const examCdn = rawCdn ? (rawCdn.endsWith('/') ? rawCdn : `${rawCdn}/`) : ''
   const rawImgBase = getExamImgBase()
   const examImgBase = examCdn && !rawImgBase.startsWith('http')
-    ? `${examCdn}exam/images/`
+    ? `${examCdn}images/`
     : (rawImgBase.endsWith('/') ? rawImgBase : `${rawImgBase}/`)
 
   const cleanOverrideKey = typeof overrides.apiKey === 'string' && overrides.apiKey.trim()
@@ -145,7 +140,7 @@ export async function loadNavFile(examCdn, dryRun = false) {
     return JSON.parse(fs.readFileSync(NAV_FILE, 'utf8'))
   }
   if (!examCdn) throw new Error('本地 nav.json 不存在，且未配置 EXAM_CDN')
-  const url = `${examCdn}exam/nav.json`
+  const url = `${examCdn}nav.json`
   const nav = await fetchJsonRemote(url)
   if (!Array.isArray(nav)) throw new Error(`远程 nav.json 获取失败: ${url}`)
   if (!dryRun) {
@@ -164,7 +159,7 @@ export async function loadOrSyncBank(kmId, type, examCdn, dryRun = false) {
     }
   }
   if (!examCdn) return null
-  const url = `${examCdn}exam/subjects/${kmId}/${type}.json`
+  const url = `${examCdn}subjects/${kmId}/${type}.json`
   const bank = await fetchJsonRemote(url)
   if (!bank) return null
   if (!dryRun) {
@@ -581,7 +576,7 @@ export async function scanExplanationStats({ kmIds = null, types = null, fetchMi
 
   let paperIndex = readPaperIndex()
   if (!Object.keys(paperIndex).length && cfg.examCdn) {
-    paperIndex = (await fetchJsonRemote(`${cfg.examCdn}exam/paper-index.json`).catch(() => null)) || {}
+    paperIndex = (await fetchJsonRemote(`${cfg.examCdn}paper-index.json`).catch(() => null)) || {}
   }
 
   const rows = []
@@ -607,7 +602,7 @@ export async function scanExplanationStats({ kmIds = null, types = null, fetchMi
         bank = JSON.parse(fs.readFileSync(localFile, 'utf8'))
         synced = true
       } else if (fetchMissing && cfg.examCdn) {
-        bank = await fetchJsonRemote(`${cfg.examCdn}exam/subjects/${kmId}/${type}.json`).catch(() => null)
+        bank = await fetchJsonRemote(`${cfg.examCdn}subjects/${kmId}/${type}.json`).catch(() => null)
       }
 
       if (bank) {

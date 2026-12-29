@@ -11,9 +11,7 @@ import { getExamCdn } from './auth.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..')
-export const ADMIN_DATA_DIR = process.env.ADMIN_DATA_DIR
-  ? path.resolve(process.env.ADMIN_DATA_DIR)
-  : path.resolve(__dirname, 'data')
+export const ADMIN_DATA_DIR = path.resolve(__dirname, 'data')
 export const EXAM_DIR = path.join(ADMIN_DATA_DIR, 'exam')
 export const NAV_FILE = path.join(EXAM_DIR, 'nav.json')
 export const SUBJECTS_DIR = path.join(EXAM_DIR, 'subjects')
@@ -36,7 +34,7 @@ export async function loadNav() {
   if (fs.existsSync(NAV_FILE)) {
     return JSON.parse(fs.readFileSync(NAV_FILE, 'utf8'))
   }
-  return fetchRemoteJson('exam/nav.json')
+  return fetchRemoteJson('nav.json')
 }
 
 /**
@@ -62,7 +60,7 @@ export async function readBank(kmId, type) {
   const base = getExamCdn()
   if (!base) return null
   try {
-    return await fetchRemoteJson(`exam/subjects/${kmId}/${type}.json`)
+    return await fetchRemoteJson(`subjects/${kmId}/${type}.json`)
   } catch {
     return null
   }

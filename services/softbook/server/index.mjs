@@ -13,33 +13,108 @@ import {
 } from './config.mjs'
 import {
   AVATAR_DIR,
+  addQuestionNote,
   appendFeedback,
+  createTeam,
+  deleteQuestionNote,
   extendPaidVip,
   extendTempVip,
   getAdUnlockCount,
   getMembership,
   getOrder,
   getSyncDoc,
+  getTeamById,
+  getUserTeam,
   hasBeenInvited,
   incrementAdUnlock,
+  joinTeam,
+  leaveTeam,
   listAvailableSeasonIds,
+  listHotWrong,
+  listQuestionNotes,
   listRank,
   listRegionRank,
   listSeasonPersonalRank,
   markOrderPaid,
   patchSyncProfile,
+  pokeTeamMember,
   recordInvite,
+  recordQuestionStat,
+  reportQuestionNote,
   saveOrder,
   saveSyncDoc,
   switchUserProvince,
+  syncTeamCheckin,
+  toggleNoteLike,
   upsertRank,
   upsertSeasonRank,
 } from './store.mjs'
+import { checkMsgSecurity } from './wxsec.mjs'
 import { PROVINCES, extractClientIp, lookupIpProvince } from './region.mjs'
 import { getSeasonForDate, parseSeasonMeta } from './seasons.mjs'
 import { createJsapiOrder, decryptPayNotify, isWxPayConfigured } from './wxpay.mjs'
 
 const ALLOWED_AVATAR_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
+
+function createRateLimiter({ windowMs, max, keyFn, message }) {
+  const buckets = new Map()
+  let lastCleanup = Date.now()
+  return (req, res, next) => {
+    const now = Date.now()
+    if (now - lastCleanup > windowMs) {
+      lastCleanup = now
+      for (const [k, hits] of buckets.entries()) {
+        const recent = hits.filter((ts) => now - ts < windowMs)
+        if (recent.length) buckets.set(k, recent)
+        else buckets.delete(k)
+      }
+    }
+    const key = String(keyFn(req) || 'anonymous')
+    const hits = (buckets.get(key) || []).filter((ts) => now - ts < windowMs)
+    if (hits.length >= max) {
+      buckets.set(key, hits)
+      return res.status(429).json({ code: 429, msg: message || '请求过于频繁，请稍后再试' })
+    }
+    hits.push(now)
+    buckets.set(key, hits)
+    next()
+  }
+}
+
+const loginLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  keyFn: (req) => extractClientIp(req) || req.ip || 'unknown',
+  message: '登录请求过于频繁，请稍后再试',
+})
+
+const avatarLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  keyFn: (req) => req.openid || extractClientIp(req) || req.ip || 'unknown',
+  message: '头像上传过于频繁，请稍后再试',
+})
+
+const feedLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 5,
+  keyFn: (req) => extractClientIp(req) || req.ip || 'unknown',
+  message: '反馈提交过于频繁，请稍后再试',
+})
+
+const statLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 200,
+  keyFn: (req) => req.openid || extractClientIp(req) || req.ip || 'unknown',
+  message: '统计上报过于频繁',
+})
+
+const noteLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  keyFn: (req) => req.openid || extractClientIp(req) || req.ip || 'unknown',
+  message: '提交过于频繁，请稍后再试',
+})
 
 const app = express()
 app.set('trust proxy', 1)
@@ -65,7 +140,7 @@ app.get('/api/health', (_req, res) => {
 
 // ── 登录 ──────────────────────────────────────────────────
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', loginLimiter, async (req, res) => {
   try {
     const { code } = req.body || {}
     const { openid } = await code2Session(code)
@@ -99,7 +174,7 @@ app.patch('/api/sync/profile', authMiddleware, (req, res) => {
 
 // ── 头像上传 ──────────────────────────────────────────────
 
-app.post('/api/upload/avatar', authMiddleware, upload.single('file'), (req, res) => {
+app.post('/api/upload/avatar', authMiddleware, avatarLimiter, upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ code: 1, msg: '请选择图片文件' })
   }
@@ -290,20 +365,139 @@ app.post('/api/vip/pay-callback', (req, res) => {
   }
 })
 
+// ── 全站高频易错题 ────────────────────────────────────────
+
+app.post('/api/questions/stat', statLimiter, optionalAuth, (req, res) => {
+  const { kmId, paperId, paperQIndex, isCorrect } = req.body || {}
+  recordQuestionStat(kmId, paperId, paperQIndex, Boolean(isCorrect))
+  res.json({ code: 0, ok: true })
+})
+
+app.get('/api/questions/hot-wrong', (req, res) => {
+  const kmId = String(req.query?.kmId || '').trim()
+  const limit = Number(req.query?.limit) || 50
+  const list = listHotWrong(kmId, limit)
+  res.json({ code: 0, list })
+})
+
+// ── 考友口诀 / 笔记 ──────────────────────────────────────
+
+app.get('/api/notes', optionalAuth, (req, res) => {
+  const qKey = String(req.query?.qKey || '').trim()
+  const list = listQuestionNotes(qKey, req.openid || '')
+  res.json({ code: 0, list })
+})
+
+app.post('/api/notes', noteLimiter, authMiddleware, async (req, res) => {
+  try {
+    const { qKey, content, nickName, avatarUrl } = req.body || {}
+    const sec = await checkMsgSecurity(content, req.openid, 2)
+    if (!sec.ok) {
+      return res.status(400).json({ code: 1, msg: sec.msg || '内容包含违规信息' })
+    }
+    const note = addQuestionNote(qKey, {
+      openid: req.openid,
+      nickName,
+      avatarUrl,
+      content,
+    })
+    res.json({ code: 0, ok: true, note })
+  } catch (err) {
+    res.status(err?.statusCode || 400).json({ code: 1, msg: err?.message || '发布失败' })
+  }
+})
+
+app.post('/api/notes/:id/like', authMiddleware, (req, res) => {
+  const result = toggleNoteLike(req.body?.qKey, req.params.id, req.openid)
+  if (!result) return res.status(404).json({ code: 1, msg: '笔记不存在' })
+  res.json({ code: 0, ...result })
+})
+
+app.post('/api/notes/:id/report', authMiddleware, (req, res) => {
+  const result = reportQuestionNote(req.body?.qKey, req.params.id, req.openid)
+  if (!result) return res.status(404).json({ code: 1, msg: '笔记不存在' })
+  res.json({ code: 0, ...result })
+})
+
+app.post('/api/notes/:id/delete', authMiddleware, (req, res) => {
+  const ok = deleteQuestionNote(req.body?.qKey, req.params.id, req.openid)
+  if (!ok) return res.status(404).json({ code: 1, msg: '笔记不存在或无权删除' })
+  res.json({ code: 0, ok: true })
+})
+
+// ── 3~5 人备考冲刺小队 ────────────────────────────────────
+
+app.get('/api/team/my', authMiddleware, (req, res) => {
+  res.json({ code: 0, team: getUserTeam(req.openid) })
+})
+
+app.get('/api/team/preview', optionalAuth, (req, res) => {
+  const team = getTeamById(req.query?.teamId, req.openid || '')
+  if (!team) return res.status(404).json({ code: 1, msg: '小队不存在或已解散' })
+  res.json({ code: 0, team })
+})
+
+app.post('/api/team/create', noteLimiter, authMiddleware, async (req, res) => {
+  try {
+    const { name, subject, nickName, avatarUrl } = req.body || {}
+    const sec = await checkMsgSecurity(name, req.openid, 2)
+    if (!sec.ok) {
+      return res.status(400).json({ code: 1, msg: sec.msg || '队名包含违规信息' })
+    }
+    const team = createTeam(req.openid, { name, subject, nickName, avatarUrl })
+    res.json({ code: 0, ok: true, team })
+  } catch (err) {
+    res.status(err?.statusCode || 400).json({ code: 1, msg: err?.message || '创建失败' })
+  }
+})
+
+app.post('/api/team/join', authMiddleware, (req, res) => {
+  try {
+    const { teamId, nickName, avatarUrl } = req.body || {}
+    const team = joinTeam(teamId, req.openid, { nickName, avatarUrl })
+    res.json({ code: 0, ok: true, team })
+  } catch (err) {
+    res.status(err?.statusCode || 400).json({ code: 1, msg: err?.message || '加入失败' })
+  }
+})
+
+app.post('/api/team/leave', authMiddleware, (req, res) => {
+  const result = leaveTeam(req.openid)
+  res.json({ code: 0, ...result })
+})
+
+app.post('/api/team/checkin', authMiddleware, (req, res) => {
+  const { todayCount, nickName, avatarUrl } = req.body || {}
+  const team = syncTeamCheckin(req.openid, todayCount, nickName, avatarUrl)
+  res.json({ code: 0, team })
+})
+
+app.post('/api/team/poke', authMiddleware, (req, res) => {
+  try {
+    const team = pokeTeamMember(req.openid, req.body?.targetOpenid)
+    res.json({ code: 0, ok: true, team })
+  } catch (err) {
+    res.status(err?.statusCode || 400).json({ code: 1, msg: err?.message || '提醒失败' })
+  }
+})
+
 // ── 留言反馈 ──────────────────────────────────────────────
 
-app.post('/api/feed/add', optionalAuth, (req, res) => {
+app.post('/api/feed/add', feedLimiter, optionalAuth, (req, res) => {
   const content = String(req.body?.content || '').trim()
   if (!content) {
     return res.status(400).json({ code: 1, msg: '请填写留言内容' })
   }
+  if (content.length > 1000) {
+    return res.status(400).json({ code: 1, msg: '留言内容不能超过 1000 字' })
+  }
   appendFeedback({
-    tel: String(req.body?.tel || ''),
+    tel: String(req.body?.tel || '').trim().slice(0, 100),
     content,
-    id: req.body?.id ? String(req.body.id) : '',
-    tihao: req.body?.tihao ? String(req.body.tihao) : '',
-    title: req.body?.title ? String(req.body.title) : '',
-    openid: req.openid || String(req.body?.openid || ''),
+    id: req.body?.id ? String(req.body.id).slice(0, 64) : '',
+    tihao: req.body?.tihao ? String(req.body.tihao).slice(0, 32) : '',
+    title: req.body?.title ? String(req.body.title).slice(0, 200) : '',
+    openid: req.openid || String(req.body?.openid || '').slice(0, 64),
     createdAt: Date.now(),
   })
   res.json({ code: 0, ok: true })

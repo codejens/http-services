@@ -277,3 +277,12 @@ body {
 .badge.synced { background: #dcfce7; color: #15803d; }
 .badge.unsynced { background: #fef3c7; color: #b45309; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- 用户反馈 ---------- */
+.feedback-list { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.fb-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }
+.fb-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.fb-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #6b7280; }
+.fb-meta strong { color: #111827; font-size: 13px; }
+.fb-tag { background: #eef2ff; color: #3730a3; padding: 2px 8px; border-radius: 999px; font-weight: 500; }
+.fb-content { font-size: 14px; color: #1f2937; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }

@@ -24,6 +24,7 @@
       <button type="button" class="mode-tab" data-mode="mock">模拟试卷</button>
       <button type="button" class="mode-tab" data-mode="nav">导航(nav.json)</button>
       <button type="button" class="mode-tab" data-mode="ai">AI 批量解析</button>
+      <button type="button" class="mode-tab" data-mode="feedback">用户反馈</button>
     </div>
   </header>
 
@@ -294,6 +295,20 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- 用户反馈管理 -->
+      <div id="feedbackEditor" class="editor hidden">
+        <div class="toolbar">
+          <div>
+            <strong>用户反馈</strong>
+            <span id="feedbackSummary" class="muted">共 0 条</span>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" id="btnRefreshFeedback" class="btn primary">刷新</button>
+          </div>
+        </div>
+        <div id="feedbackList" class="feedback-list"></div>
       </div>
     </section>
   </main>

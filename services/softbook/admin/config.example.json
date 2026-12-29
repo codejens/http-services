@@ -2,6 +2,6 @@
   "username": "admin",
   "password": "change-me",
   "sessionHours": 24,
-  "examCdn": "https://ccgame.de5.net/remote/",
+  "examCdn": "https://cdn.ccgame.dpdns.org/softbook/res/",
   "examImgCdn": ""
 }
