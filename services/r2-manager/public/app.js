@@ -20,6 +20,7 @@ const state = {
   excludeRaw: localStorage.getItem(EXCLUDE_KEY) ?? DEFAULT_EXCLUDE,
   uploadTasks: [],
   uploading: false,
+  uploadAutoScroll: true,
   currentBatch: null,
   previewUrl: '',
 }
@@ -669,7 +670,56 @@ function enqueueUploads(items, source = 'upload') {
   runUploadQueue()
 }
 
-function renderUploadPanel(extraText = '') {
+function formatUploadStatusLabel(t) {
+  const labelMap = {
+    pending: '等待中',
+    uploading: '上传中...',
+    done: '完成',
+    skipped: '已跳过（同名同大小）',
+    error: `失败: ${t.error}`,
+  }
+  return labelMap[t.status] || t.status
+}
+
+function ensureUploadRow(t) {
+  if (t._rowEl) return t._rowEl
+  const row = document.createElement('div')
+  row.className = 'upload-item'
+  const keySpan = document.createElement('span')
+  keySpan.className = 'upload-item-key'
+  keySpan.title = t.key
+  keySpan.textContent = t.key
+  const statusSpan = document.createElement('span')
+  statusSpan.className = `upload-status ${t.status}`
+  statusSpan.textContent = formatUploadStatusLabel(t)
+  row.appendChild(keySpan)
+  row.appendChild(statusSpan)
+  t._rowEl = row
+  t._statusEl = statusSpan
+  return row
+}
+
+function scrollUploadRowIntoView(row) {
+  const list = $('upload-list')
+  if (!list || !row) return
+  const rowBottom = row.offsetTop + row.offsetHeight
+  if (rowBottom > list.scrollTop + list.clientHeight) {
+    list.scrollTop = rowBottom - list.clientHeight
+  } else if (row.offsetTop < list.scrollTop) {
+    list.scrollTop = row.offsetTop
+  }
+}
+
+function updateUploadTaskRow(t, shouldScroll = false) {
+  ensureUploadRow(t)
+  t._statusEl.className = `upload-status ${t.status}`
+  t._statusEl.textContent = formatUploadStatusLabel(t)
+  if (shouldScroll && state.uploadAutoScroll) {
+    scrollUploadRowIntoView(t._rowEl)
+  }
+}
+
+function renderUploadSummary(extraText = '') {
   const tasks = state.uploadTasks
   const total = tasks.length
   const done = tasks.filter((t) => t.status === 'done').length
@@ -684,38 +734,32 @@ function renderUploadPanel(extraText = '') {
   $('upload-summary').textContent = extraText ? `${summary} · ${extraText}` : summary
   $('upload-progress-fill').style.width = `${pct}%`
   $('btn-retry-failed').classList.toggle('hidden', failed === 0 || state.uploading)
+}
 
+function renderUploadPanel(extraText = '') {
+  renderUploadSummary(extraText)
   const list = $('upload-list')
-  list.innerHTML = ''
-  const shown = tasks.slice(0, 200)
-  for (const t of shown) {
-    const row = document.createElement('div')
-    row.className = 'upload-item'
-    const labelMap = {
-      pending: '等待中',
-      uploading: '上传中...',
-      done: '完成',
-      skipped: '已跳过（同名同大小）',
-      error: `失败: ${t.error}`,
+  const tasks = state.uploadTasks
+  const frag = document.createDocumentFragment()
+  let hasNew = false
+  for (const t of tasks) {
+    if (!t._rowEl) {
+      frag.appendChild(ensureUploadRow(t))
+      hasNew = true
+    } else {
+      t._statusEl.className = `upload-status ${t.status}`
+      t._statusEl.textContent = formatUploadStatusLabel(t)
     }
-    row.innerHTML = `
-      <span class="upload-item-key" title="${escapeHtml(t.key)}">${escapeHtml(t.key)}</span>
-      <span class="upload-status ${t.status}">${escapeHtml(labelMap[t.status] || t.status)}</span>
-    `
-    list.appendChild(row)
   }
-  if (tasks.length > 200) {
-    const more = document.createElement('div')
-    more.className = 'muted'
-    more.style.padding = '4px 6px'
-    more.textContent = `... 其余 ${tasks.length - 200} 个文件已隐藏（仍在队列中处理）`
-    list.appendChild(more)
+  if (hasNew) {
+    list.appendChild(frag)
   }
 }
 
 async function runUploadQueue() {
   if (state.uploading) return
   state.uploading = true
+  state.uploadAutoScroll = true
   const skipExisting = $('chk-skip-existing').checked
   const active = getActiveProject()
   const batch = state.currentBatch || {
@@ -731,7 +775,7 @@ async function runUploadQueue() {
   let fallbackPerFileSkip = skipExisting
 
   if (skipExisting && state.uploadTasks.some((t) => t.status === 'pending')) {
-    renderUploadPanel('正在比对远端文件列表...')
+    renderUploadSummary('正在比对远端文件列表...')
     try {
       const params = new URLSearchParams({ prefix: batch.prefix || '' })
       const data = await apiJson(`/api/objects-map?${params.toString()}`)
@@ -745,14 +789,24 @@ async function runUploadQueue() {
           ) {
             t.status = 'skipped'
             t.error = ''
+            updateUploadTaskRow(t, false)
           }
         }
         fallbackPerFileSkip = false
+        if (state.uploadAutoScroll) {
+          const firstPending = state.uploadTasks.find((t) => t.status === 'pending')
+          if (firstPending && firstPending._rowEl) {
+            scrollUploadRowIntoView(firstPending._rowEl)
+          } else {
+            const list = $('upload-list')
+            if (list) list.scrollTop = list.scrollHeight
+          }
+        }
       }
     } catch {
       fallbackPerFileSkip = true
     }
-    renderUploadPanel()
+    renderUploadSummary()
   }
 
   const worker = async () => {
@@ -760,7 +814,8 @@ async function runUploadQueue() {
       const task = state.uploadTasks.find((t) => t.status === 'pending')
       if (!task) break
       task.status = 'uploading'
-      renderUploadPanel()
+      updateUploadTaskRow(task, true)
+      renderUploadSummary()
       try {
         const params = new URLSearchParams({ key: task.key })
         if (fallbackPerFileSkip) params.set('skipExisting', '1')
@@ -778,13 +833,14 @@ async function runUploadQueue() {
         task.status = 'error'
         task.error = err.message
       }
-      renderUploadPanel()
+      updateUploadTaskRow(task, true)
+      renderUploadSummary()
     }
   }
 
   await Promise.all(Array.from({ length: UPLOAD_CONCURRENCY }, () => worker()))
   state.uploading = false
-  renderUploadPanel()
+  renderUploadSummary()
 
   const doneTasks = state.uploadTasks.filter((t) => t.status === 'done')
   const skippedTasks = state.uploadTasks.filter((t) => t.status === 'skipped')
@@ -1203,8 +1259,26 @@ $('btn-clear-upload').addEventListener('click', () => {
   }
   state.uploadTasks = []
   state.currentBatch = null
+  $('upload-list').innerHTML = ''
   $('upload-panel').classList.add('hidden')
 })
+
+const uploadListEl = $('upload-list')
+uploadListEl.addEventListener('wheel', (e) => {
+  if (e.deltaY < 0) {
+    state.uploadAutoScroll = false
+  } else if (uploadListEl.scrollTop + uploadListEl.clientHeight >= uploadListEl.scrollHeight - 24) {
+    state.uploadAutoScroll = true
+  }
+}, { passive: true })
+uploadListEl.addEventListener('scroll', () => {
+  if (uploadListEl.scrollTop + uploadListEl.clientHeight >= uploadListEl.scrollHeight - 24) {
+    state.uploadAutoScroll = true
+  }
+}, { passive: true })
+uploadListEl.addEventListener('touchstart', () => {
+  state.uploadAutoScroll = false
+}, { passive: true })
 
 const dropZone = $('drop-zone')
 ;['dragenter', 'dragover'].forEach((evt) => {
